@@ -306,14 +306,14 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--orange); outlin
 .orb-core { position:absolute; inset:23px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff,#b5f4ff 18%,#65baff 42%,#7a6df1 72%,transparent); filter:blur(1px); box-shadow:0 0 20px #72dfff; animation:orb-breathe 3s ease-in-out infinite; }
 .orb-ring { position:absolute; inset:-5px; border:1px solid rgba(135,225,255,.5); border-radius:50%; animation:orb-rotate 9s linear infinite; }
 .orb-hint { position:absolute; left:50%; bottom:-16px; transform:translateX(-50%); font:800 6px 'Manrope',sans-serif; letter-spacing:.14em; color:rgba(255,255,255,.88); white-space:nowrap; text-shadow:0 2px 8px #000; }
-.switch-orb-wrap.is-expanded { width:310px; height:310px; left:calc(26px - 117px); bottom:calc(28px - 117px); }
+.switch-orb-wrap.is-expanded { width:310px; height:310px; left:0; bottom:0; }
 .switch-orb-wrap.is-expanded .switch-orb { left:117px; top:117px; }
 .switch-orb-menu { position:absolute; inset:0; pointer-events:none; }
 .orb-dot { position:absolute; left:50%; top:50%; width:42px; height:42px; margin:-21px; border-radius:50%; border:1px solid rgba(255,255,255,.56); color:#fff; background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.95),rgba(103,201,255,.6) 26%,rgba(32,54,110,.88) 78%); box-shadow:0 0 17px rgba(104,205,255,.4),inset 0 1px rgba(255,255,255,.7); opacity:0; transform:rotate(calc(var(--dot-index)*45deg)) translateY(0) scale(.2); transition:transform .52s cubic-bezier(.2,.85,.25,1.2),opacity .25s ease; pointer-events:none; cursor:pointer; }
 .switch-orb-wrap.is-expanded .orb-dot { opacity:1; pointer-events:auto; transform:rotate(calc(var(--dot-index)*45deg)) translateY(-119px) rotate(calc(var(--dot-index)*-45deg)) scale(1); }
 .orb-dot-core { display:grid; place-items:center; width:100%; height:100%; border-radius:50%; font-size:13px; }
 .orb-dot-label { position:absolute; left:50%; top:46px; transform:translateX(-50%); padding:5px 8px; border:1px solid rgba(255,255,255,.22); border-radius:8px; background:rgba(7,15,27,.78); color:#fff; font:700 8px 'Manrope',sans-serif; white-space:nowrap; opacity:0; transition:opacity .2s; pointer-events:none; backdrop-filter:blur(12px); }
-.orb-dot:hover .orb-dot-label,.orb-dot:focus-visible .orb-dot-label { opacity:1; }
+.orb-dot-label { opacity:1; }
 .orb-wire-dot { --dot-index:8; }
 .switch-orb-wrap.is-expanded .orb-wire-dot { opacity:1; pointer-events:auto; transform:rotate(0deg) translateY(119px) rotate(0deg) scale(1); }
 .switch-orb-wrap.is-dragging { transition:none; }
@@ -331,7 +331,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--orange); outlin
 @keyframes orb-rotate { to { transform:rotate(360deg); } }
 @media (max-width:760px) {
   .switch-orb-wrap { left:16px; bottom:max(24px,env(safe-area-inset-bottom)); }
-  .switch-orb-wrap.is-expanded { left:calc(16px - 117px); bottom:calc(max(24px,env(safe-area-inset-bottom)) - 117px); }
+  .switch-orb-wrap.is-expanded { left:0; bottom:0; }
   .room-sidebar-toggle { left:12px; top:50%; width:40px; height:52px; }
   .room-sidebar-toggle.is-open { left:min(286px,calc(100vw - 60px)); }
   .room-dock.is-open { left:10px; width:min(250px,calc(100vw - 70px)); }
