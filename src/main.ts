@@ -200,8 +200,14 @@ function roomShell(cx: number, cz: number, tone: THREE.Material = roomWall): voi
   box(.2, .16, 14, roomTrim, cx - 7, 5.68, cz, false);
   box(.2, .16, 14, roomTrim, cx + 7, 5.68, cz, false);
 }
-const bedroomCircuit = circuit('Bedroom', 0xffc3a0, .82, 7.5);
-const kitchenCircuit = circuit('Kitchen', 0xffe0a0, .9, 8);
+const bedroomCircuit = circuit('Bedroom ceiling', 0xffd8ae, 1.42, 10.5);
+const bedroomBedsideCircuit = circuit('Bedside lamps', 0xffc39a, 1.18, 6.5);
+const bedroomCoveCircuit = circuit('Bedroom cove', 0xffd5a4, 1.12, 9);
+const bedroomWardrobeCircuit = circuit('Wardrobe lights', 0xffe4bc, .92, 5.5);
+const kitchenCircuit = circuit('Kitchen ceiling', 0xffe0a0, 1.48, 11);
+const kitchenTaskCircuit = circuit('Worktop lights', 0xffd29a, 1.35, 8.5);
+const kitchenIslandCircuit = circuit('Island pendants', 0xffe7bb, 1.22, 7.5);
+const kitchenCabinetCircuit = circuit('Cabinet glow', 0xffc27e, 1.05, 6.5);
 const bathroomCircuit = circuit('Bathroom', 0x9edcff, .62, 5);
 const utilityCircuit = circuit('Power room', 0x8ce6bb, .75, 6);
 wallSwitch(circuitMap.get('Chandelier')!, 0, 0);
@@ -221,12 +227,20 @@ for (const x of [14.5, 21.5]) {
   rounded(1.55, .95, 1.15, .09, bedWood, x, .55, 1.9, 5);
   rounded(1.25, .08, .88, .04, roomTrim, x, 1.07, 1.9, 4);
   const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.2, .27, .35, 20), mat('#f4e5cf', .38, 0, { emissive:'#ffc987', emissiveIntensity:.4 }));
-  lamp.position.set(x, 1.34, 1.9); scene.add(lamp); bedroomCircuit.meshes.push(lamp);
-  point(bedroomCircuit, x, 1.65, 1.9);
+  lamp.position.set(x, 1.34, 1.9); scene.add(lamp); bedroomBedsideCircuit.meshes.push(lamp);
+  point(bedroomBedsideCircuit, x, 1.65, 1.9);
 }
 rounded(2.2, 2.65, .72, .08, cabinetCream, 23.5, 1.35, -4.9, 5);
 for (let y=.55;y<2.5;y+=.62) box(1.9,.025,.76,roomTrim,23.5,y,-4.5,false);
 for (const x of [16.2,19.8]) { const down = new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.045,24), mat('#fff0d6',.2,0,{emissive:'#ffcf91',emissiveIntensity:.8})); down.position.set(x,5.55,-2.8); scene.add(down); bedroomCircuit.meshes.push(down); point(bedroomCircuit,x,4.6,-2.8); }
+const bedroomCovePath: [number,number,number][] = [[14,5.48,3.7],[18,5.48,3.7],[22,5.48,3.7],[22,5.48,-4.8],[18,5.48,-5.2],[14,5.48,-4.8],[14,5.48,3.7]];
+const bedroomCoveStrip=tube(bedroomCovePath,.055,mat('#ffdcad',.22,.08,{emissive:'#ffbd70',emissiveIntensity:.9}));
+bedroomCoveCircuit.meshes.push(bedroomCoveStrip);
+for(const x of [15.5,18,20.5]) point(bedroomCoveCircuit,x,4.75,3.2);
+const wardrobeStrip=rounded(.045,2.15,.035,.018,mat('#fff0d6',.2,0,{emissive:'#ffe0a8',emissiveIntensity:.85}),22.34,1.55,-4.9,3);
+wardrobeStrip.castShadow=false; bedroomWardrobeCircuit.meshes.push(wardrobeStrip);
+point(bedroomWardrobeCircuit,22.0,2.1,-4.7);
+
 roomShell(-18, 0);
 // Kitchen: original island, worktops, lower/upper cabinets, sink, tap, hob and appliance blocks.
 box(12,.16,1.1,cabinetCream,-18,1.08,-5.75);
@@ -243,6 +257,19 @@ const tap=tube([[-15.7,1.35,-5.85],[-15.7,1.8,-5.85],[-15.35,1.8,-5.85]],.035,ro
 rounded(4.2,.18,2.1,.08,cabinetCream,-18,.95,-1.2,6);
 for(const x of [-19.45,-18,-16.55]) rounded(.12,.85,.12,.035,roomTrim,x,.48,-1.2,3);
 for(const x of [-21,-18,-15]) { const down=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.04,20),mat('#fff0d2',.2,0,{emissive:'#ffdc9f',emissiveIntensity:.7}));down.position.set(x,5.55,-2.3);scene.add(down);kitchenCircuit.meshes.push(down);point(kitchenCircuit,x,4.65,-2.3); }
+const taskStrip=rounded(10.6,.035,.045,.012,mat('#fff0d4',.18,0,{emissive:'#ffcf83',emissiveIntensity:1.05}),-18,3.48,-5.72,3);
+taskStrip.castShadow=false; kitchenTaskCircuit.meshes.push(taskStrip);
+for(const x of [-22,-19.5,-17,-14]) point(kitchenTaskCircuit,x,2.9,-5.1);
+for(const x of [-19.1,-16.9]) {
+ const pendantStem=tube([[x,5.5,-1.1],[x,3.75,-1.1]],.018,roomTrim);
+ const pendantRing=new THREE.Mesh(new THREE.TorusGeometry(.34,.035,10,32),mat('#fff0d6',.2,.08,{emissive:'#ffdda7',emissiveIntensity:.9}));
+ pendantRing.position.set(x,3.65,-1.1); pendantRing.rotation.x=Math.PI/2; scene.add(pendantRing);
+ kitchenIslandCircuit.meshes.push(pendantRing); point(kitchenIslandCircuit,x,3.2,-1.1);
+}
+const cabinetGlow=rounded(10.5,.045,.06,.015,mat('#ffdba5',.22,.04,{emissive:'#ffbd75',emissiveIntensity:.9}),-18,3.48,-6.05,3);
+cabinetGlow.castShadow=false; kitchenCabinetCircuit.meshes.push(cabinetGlow);
+for(const x of [-22,-19,-16,-14]) point(kitchenCabinetCircuit,x,3.0,-5.8);
+
 roomShell(0, -18);
 // Bathroom: walk-in shower enclosure, vanity, mirror, basin, toilet and protected lighting.
 box(3.8, .12, 3.6, mat('#b8c8ca',.2), -4,.08,-21.7,false);
@@ -281,17 +308,37 @@ function extBox(w:number,h:number,d:number,material:THREE.Material,x:number,y:nu
 function extSphere(radius:number,material:THREE.Material,x:number,y:number,z:number):THREE.Mesh {
  const mesh=new THREE.Mesh(new THREE.SphereGeometry(radius,18,14),material); mesh.position.set(x,y,z); mesh.scale.y=.62; exterior.add(mesh); return mesh;
 }
-// Modern two-storey residence with balcony, broad glazing and a recessed entrance.
-extBox(18,.45,14,exteriorStone,0,.15,0);
-extBox(17.4,8.7,13.2,facade,0,4.55,0,true);
-extBox(18.2,.35,13.8,darkTrim,0,8.98,0,true);
-extBox(18.5,.28,14.1,facadeShade,0,9.2,0,true);
-extBox(18.4,.18,14.2,darkTrim,0,9.36,0,true);
-for(const x of [-7.6,-3.8,3.8,7.6]){extBox(2.75,2.35,.16,darkTrim,x,6.45,6.68,true);extBox(2.48,2.08,.08,warmGlass,x,6.45,6.57);extBox(.07,2.12,.12,facadeShade,x,6.45,6.49);extBox(2.5,.07,.12,facadeShade,x,6.45,6.49);}
-for(const x of [-6.9,-2.3,2.3,6.9]){extBox(2.2,1.45,.16,darkTrim,x,2.45,6.68,true);extBox(1.94,1.19,.08,windowGlass,x,2.45,6.57);extBox(.06,1.2,.1,facadeShade,x,2.45,6.49);}
-extBox(2.2,3.65,.22,darkTrim,0,2.05,6.72,true);extBox(1.85,3.28,.1,exteriorWood,0,2.05,6.57);extBox(.08,.08,.1,brass,.68,2,6.48);
-extBox(5.2,.22,2.15,darkTrim,0,5.05,7.75,true);for(const x of [-2.35,2.35])extBox(.2,3.2,.2,darkTrim,x,3.55,7.95);extBox(5.5,.12,2.35,brass,0,3.55,7.78);extBox(5.1,.12,1.65,windowGlass,0,4.25,7.77);
-for(let i=0;i<4;i++)extBox(3.1,.12,.7,exteriorStone,0,.42+i*.13,8.1+i*.65);
+// Contemporary glass residence: transparent curtain walls, slender dark frames and a floating roof canopy.
+const architecturalGlass=new THREE.MeshPhysicalMaterial({color:'#b8dce6',roughness:.075,metalness:.12,transmission:.62,transparent:true,opacity:.34,thickness:.16,ior:1.46,side:THREE.DoubleSide,depthWrite:false});
+const smokedGlass=new THREE.MeshPhysicalMaterial({color:'#6f8791',roughness:.12,metalness:.18,transmission:.38,transparent:true,opacity:.48,thickness:.12,side:THREE.DoubleSide,depthWrite:false});
+extBox(18,.42,14,exteriorStone,0,.12,0);
+extBox(18.5,.28,14.6,darkTrim,0,9.05,0);
+extBox(19,.16,15,facadeShade,0,9.25,0);
+extBox(19.4,.18,15.4,darkTrim,0,9.38,0);
+extBox(18.8,.18,15.1,darkTrim,0,6.2,0);
+for(const x of [-8.55,-4.3,0,4.3,8.55]) extBox(.16,8.9,.18,darkTrim,x,4.55,6.72,true);
+for(const y of [.35,3.15,6.15,8.9]) extBox(18,.12,.18,darkTrim,0,y,6.72,true);
+for(const x of [-6.4,-2.15,2.15,6.4]){const pane=extBox(3.95,5.65,.055,architecturalGlass,x,3.28,6.61,true);pane.castShadow=false;}
+const entryPaneL=extBox(1.78,3.05,.07,smokedGlass,-.94,1.72,6.58,true);
+const entryPaneR=extBox(1.78,3.05,.07,smokedGlass,.94,1.72,6.58,true);
+entryPaneL.castShadow=false;entryPaneR.castShadow=false;
+extBox(.11,3.2,.12,darkTrim,0,1.72,6.52,false);
+for(const x of [-8.25,8.25]){
+ for(const z of [-5.5,-1.85,1.85,5.5]){const sidePane=extBox(.055,5.8,3.45,architecturalGlass,x,3.15,z,false);sidePane.castShadow=false;}
+ extBox(.18,8.9,.18,darkTrim,x,4.55,0,false);
+}
+for(const x of [-6,-2,2,6])extBox(.12,8.65,.12,darkTrim,x,4.55,-6.65,false);
+for(const y of [.35,3.2,6.15,8.9])extBox(17.2,.1,.12,darkTrim,0,y,-6.65,false);
+const rearGlass=extBox(17.1,8.5,.055,smokedGlass,0,4.55,-6.58,false);rearGlass.castShadow=false;
+extBox(8.8,.16,2.1,darkTrim,0,5.0,7.82,true);
+for(const x of [-4.3,0,4.3])extBox(.08,1.05,.08,brass,x,5.58,8.75,false);
+const balconyGlass=extBox(8.55,.92,.055,architecturalGlass,0,5.62,8.75,false);balconyGlass.castShadow=false;
+extBox(20,.2,3.3,darkTrim,0,9.02,8.0,false);
+extBox(19.6,.075,3.05,brass,0,8.88,8.0,false);
+extBox(5.4,.18,2.3,darkTrim,0,5.05,7.8,true);
+for(const x of [-2.35,2.35])extBox(.2,3.2,.2,darkTrim,x,3.55,7.95);
+extBox(5.1,.08,1.8,architecturalGlass,0,4.25,7.77,false);
+for(let i=0;i<4;i++)extBox(3.1,.12,.7,exteriorStone,0,.42+i*.13,8.1+i*.65,false);
 extBox(28,.18,25,exteriorMat('#687c63',.95),0,-.18,0);extBox(3.5,.12,12,exteriorStone,0,.02,14.3);
 for(const x of [-11,-9,9,11]){extBox(.28,2.1,.28,exteriorMat('#624a37'),x,1,2);extSphere(1.45,exteriorMat('#526d57',.9),x,2.45,2);extSphere(1.1,exteriorMat('#67816a',.9),x+.45,3,2.15);}
 exterior.add(new THREE.HemisphereLight('#e9f3ff','#7a6b58',1.65));
@@ -387,6 +434,14 @@ const lightingProfiles: Record<string, { position: [number, number, number]; tar
   Sconces: { position: [0, 3.15, -2.15], target: [2.8, 3.12, -5.2], title: 'Warmth at eye level.', eyebrow: 'WALL SCONCES', copy: 'Add wall-mounted lighting with tidy wiring and placement that complements the rest of the room.' },
   'Step lights': { position: [-1.1, 2.5, .7], target: [-3.7, 1.3, -2.1], title: 'A clear path after dark.', eyebrow: 'STAIR & STEP LIGHTS', copy: 'Low-level step lighting makes the staircase easier to see. Chokyboi can plan and wire a dedicated circuit.' },
   'Floor lamp': { position: [1.4, 2.55, 5], target: [3.9, 2.25, 2.75], title: 'Add a layer of light.', eyebrow: 'LOUNGE LIGHTING', copy: 'Layer the room with a focused lounge light, then balance it with the ceiling and feature circuits.' },
+  'Bedroom ceiling': { position: [18, 4.4, 7], target: [18, 5.45, -2.8], title: 'A brighter bedroom, beautifully balanced.', eyebrow: 'BEDROOM CEILING LIGHTS', copy: 'Layered ceiling lighting brings even, comfortable light across the whole bedroom.' },
+  'Bedside lamps': { position: [18, 2.2, 6], target: [18, 1.6, 1.9], title: 'Light within easy reach.', eyebrow: 'BEDSIDE LIGHTING', copy: 'Independent bedside lamps let each side of the bed have its own comfortable light.' },
+  'Bedroom cove': { position: [18, 5.0, 6], target: [18, 5.45, -1], title: 'A soft ceiling glow.', eyebrow: 'BEDROOM COVE LIGHTING', copy: 'Concealed perimeter lighting adds a softer layer for relaxing in the evening.' },
+  'Wardrobe lights': { position: [21, 2.8, 5], target: [22.3, 1.7, -4.8], title: 'A clearer view inside.', eyebrow: 'WARDROBE LIGHTING', copy: 'Dedicated wardrobe lighting helps make storage practical and easy to use.' },
+  'Kitchen ceiling': { position: [-18, 4.4, 7], target: [-18, 5.45, -2.3], title: 'Bright, even kitchen light.', eyebrow: 'KITCHEN CEILING LIGHTS', copy: 'Evenly spaced ceiling lights keep the kitchen bright and comfortable to work in.' },
+  'Worktop lights': { position: [-18, 2.8, 5], target: [-18, 3.45, -5.7], title: 'See every detail on the worktop.', eyebrow: 'KITCHEN TASK LIGHTING', copy: 'Focused task lighting makes food preparation and everyday kitchen work easier.' },
+  'Island pendants': { position: [-18, 3.6, 4], target: [-18, 3.65, -1.1], title: 'A little focus over the island.', eyebrow: 'KITCHEN ISLAND PENDANTS', copy: 'Pendant lighting gives the island its own warm pool of light and a clear visual centre.' },
+  'Cabinet glow': { position: [-18, 3.1, 5], target: [-18, 3.5, -6], title: 'A warm line beneath the cabinets.', eyebrow: 'UNDER-CABINET LIGHTING', copy: 'Concealed cabinet lighting adds useful task illumination and a refined evening finish.' },
   Bedroom: { position: [18, 3.1, 7], target: [18, 2.2, 1.8], title: 'A calmer kind of comfort.', eyebrow: 'BEDROOM LIGHTING', copy: 'Independent bedside controls, soft ceiling light and practical power points keep the suite comfortable and functional.' },
   Kitchen: { position: [-18, 3.1, 7], target: [-18, 1.4, -5.6], title: 'Every appliance, considered.', eyebrow: 'KITCHEN POWER', copy: 'Dedicated appliance points and well-planned task lighting help make a kitchen safer and easier to use.' },
   Bathroom: { position: [0, 3.1, -10], target: [3, 1.8, -21], title: 'Designed for wet spaces.', eyebrow: 'BATHROOM ELECTRICAL', copy: 'Lighting and electrical installations in wet areas need suitable equipment, zoning and protective devices.' },
@@ -425,7 +480,21 @@ function showNightOverview(): void {
   focusScene(markup, views.overview.position, views.overview.target, 1.5);
   setShowcasePhrases(['City light takes over.','A different mood after dark.','One switch at a time.']);
 }
-function selectView(key: ViewKey): void { renderContent(key); document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.classList.toggle('is-active', button.dataset.view === key)); document.querySelectorAll<HTMLButtonElement>('[data-room]').forEach((button) => button.classList.toggle('is-active', button.dataset.room === key)); }
+let activeRoomKey: ViewKey = 'overview';
+function roomForView(key:ViewKey):ViewKey {
+ if(key==='bedroom')return 'bedroom';
+ if(key==='kitchen')return 'kitchen';
+ if(key==='bathroom')return 'bathroom';
+ if(key==='utility')return 'utility';
+ return 'overview';
+}
+function selectView(key: ViewKey): void {
+ activeRoomKey=roomForView(key);
+ renderContent(key);
+ updateOrbMenu();
+ document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.classList.toggle('is-active', button.dataset.view === key));
+ document.querySelectorAll<HTMLButtonElement>('[data-room]').forEach((button) => button.classList.toggle('is-active', button.dataset.room === key));
+}
 showExteriorIntro();
 hotspotsRoot.style.display='none';
 const hotspotDefinitions: { label: string; view: ViewKey; point: THREE.Vector3 }[] = [
@@ -505,20 +574,34 @@ host.append(orb);
 const orbButton = orb.querySelector<HTMLButtonElement>('.switch-orb')!;
 const orbMenu = orb.querySelector<HTMLDivElement>('.switch-orb-menu')!;
 const radialItems: HTMLButtonElement[] = [];
-[...circuitMap.values()].forEach((item, index) => {
-  const dot = document.createElement('button');
-  dot.type = 'button'; dot.className = 'orb-dot'; dot.style.setProperty('--dot-index', String(index));
-  dot.innerHTML = '<span class="orb-dot-core"></span><span class="orb-dot-label"></span>';
-  dot.querySelector<HTMLElement>('.orb-dot-label')!.textContent = item.name + ' switch';
-  dot.setAttribute('aria-label', item.name + ' switch');
-  dot.addEventListener('click', (event) => { event.stopPropagation(); requestSwitchControl(item); orb.classList.remove('is-expanded'); orbButton.setAttribute('aria-expanded','false'); });
-  orbMenu.append(dot); radialItems.push(dot);
-});
-const wireDot = document.createElement('button');
-wireDot.type='button'; wireDot.className='orb-dot orb-wire-dot';
-wireDot.innerHTML='<span class="orb-dot-core">ϟ</span><span class="orb-dot-label">Show wiring</span>';
-wireDot.addEventListener('click', () => { wiring.visible = !wiring.visible; wireDot.classList.toggle('is-on', wiring.visible); });
-orbMenu.append(wireDot);
+function circuitsForRoom():Circuit[] {
+ const all=[...circuitMap.values()];
+ if(activeRoomKey==='bedroom')return all.filter(item=>['Bedroom ceiling','Bedside lamps','Bedroom cove','Wardrobe lights'].includes(item.name));
+ if(activeRoomKey==='kitchen')return all.filter(item=>['Kitchen ceiling','Worktop lights','Island pendants','Cabinet glow'].includes(item.name));
+ if(activeRoomKey==='bathroom')return all.filter(item=>item.name==='Bathroom');
+ if(activeRoomKey==='utility')return all.filter(item=>item.name==='Power room');
+ const otherRooms=new Set(['Bedroom ceiling','Bedside lamps','Bedroom cove','Wardrobe lights','Kitchen ceiling','Worktop lights','Island pendants','Cabinet glow','Bathroom','Power room']);
+ return all.filter(item=>!otherRooms.has(item.name));
+}
+function updateOrbMenu():void {
+ orbMenu.innerHTML='';
+ radialItems.length=0;
+ const items=circuitsForRoom();
+ items.forEach((item,index)=>{
+  const dot=document.createElement('button');
+  const angle=items.length===1?-90:(index*360/items.length)-90;
+  dot.type='button';dot.className='orb-dot';
+  dot.style.setProperty('--dot-angle',angle+'deg');
+  dot.style.setProperty('--dot-counter-angle',(-angle)+'deg');
+  dot.innerHTML='<span class="orb-dot-core"></span><span class="orb-dot-label"></span>';
+  dot.querySelector<HTMLElement>('.orb-dot-label')!.textContent=item.name;
+  dot.setAttribute('aria-label',item.name+' switch');
+  dot.classList.toggle('is-on',item.on);
+  dot.addEventListener('click',(event)=>{event.stopPropagation();requestSwitchControl(item);orb.classList.remove('is-expanded');orbButton.setAttribute('aria-expanded','false');});
+  orbMenu.append(dot);radialItems.push(dot);
+ });
+}
+updateOrbMenu();
 orbButton.addEventListener('click', () => {
   if (orb.classList.contains('is-dragging')) return;
   const expanded = orb.classList.toggle('is-expanded');
