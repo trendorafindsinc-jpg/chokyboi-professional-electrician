@@ -182,10 +182,10 @@ for (const [color, points] of [[0xffae6d, [[7.75, 2.6, 0], [7.75, 6.1, 0], [0, 6
 const roomWall = mat('#d9d4cb', .82), roomFloor = mat('#b7b4ae', .55), roomTrim = mat('#b68b5b', .34, .55);
 const bedFabric = mat('#a9aeb6', .94), bedWood = mat('#684b3a', .48), cabinetCream = mat('#e7e2d8', .42), darkAppliance = mat('#30383d', .28, .32);
 const interactiveSwitches: THREE.Object3D[] = [];
-function wallSwitch(c: Circuit, cx: number, cz: number): void {
-  const plate = rounded(.075, .78, .48, .055, mat('#d9e0e3', .26, .22), cx + 6.82, 1.55, cz, 4);
-  plate.castShadow = false;
-  const rocker = rounded(.09, .25, .16, .035, mat('#fff0d4', .22, .08, { emissive:'#ffcf87', emissiveIntensity:.5 }), cx + 6.74, 1.56, cz, 4);
+function wallSwitch(c: Circuit, cx: number, cz: number, slot = 0, count = 1): void {
+  if (slot === 0) { const plate = rounded(.075, .78, .48, .055, mat('#d9e0e3', .26, .22), cx + 6.82, 1.55, cz, 4); plate.castShadow = false; }
+  const switchZ = cz + (slot - (count - 1) / 2) * .105;
+  const rocker = rounded(.09, .25, .075, .025, mat('#fff0d4', .22, .08, { emissive:'#ffcf87', emissiveIntensity:.5 }), cx + 6.74, 1.56, switchZ, 4);
   rocker.castShadow = false;
   rocker.userData.circuitName = c.name;
   c.meshes.push(rocker);
@@ -211,8 +211,14 @@ const kitchenCabinetCircuit = circuit('Cabinet glow', 0xffc27e, 1.05, 6.5);
 const bathroomCircuit = circuit('Bathroom', 0x9edcff, .62, 5);
 const utilityCircuit = circuit('Power room', 0x8ce6bb, .75, 6);
 wallSwitch(circuitMap.get('Chandelier')!, 0, 0);
-wallSwitch(bedroomCircuit, 18, 0);
-wallSwitch(kitchenCircuit, -18, 0);
+wallSwitch(bedroomCircuit, 18, 0, 0, 4);
+wallSwitch(bedroomBedsideCircuit, 18, 0, 1, 4);
+wallSwitch(bedroomCoveCircuit, 18, 0, 2, 4);
+wallSwitch(bedroomWardrobeCircuit, 18, 0, 3, 4);
+wallSwitch(kitchenCircuit, -18, 0, 0, 4);
+wallSwitch(kitchenTaskCircuit, -18, 0, 1, 4);
+wallSwitch(kitchenIslandCircuit, -18, 0, 2, 4);
+wallSwitch(kitchenCabinetCircuit, -18, 0, 3, 4);
 wallSwitch(bathroomCircuit, 0, -18);
 wallSwitch(utilityCircuit, 18, -18);
 roomShell(18, 0);
@@ -364,8 +370,9 @@ function updateRoomAtmosphere(): void {
   nightWindowMaterial.opacity = roomMood.nightMix;
 }
 function syncRoomAtmosphere(): void {
-  const active = [...circuitMap.values()].filter((item) => item.on).length;
-  const target = 1 - active / circuitMap.size;
+  const roomCircuits = circuitsForRoom();
+  const active = roomCircuits.filter((item) => item.on).length;
+  const target = roomCircuits.length ? 1 - active / roomCircuits.length : 0;
   gsap.killTweensOf(roomMood, 'nightMix');
   gsap.to(roomMood, { nightMix: target, duration: reducedMotion ? 0 : 1.25, ease: 'sine.inOut', onUpdate: updateRoomAtmosphere });
 }
@@ -471,7 +478,7 @@ function updateCircuitButton(circuit: Circuit): void {
   gsap.fromTo(button, { scale: .965, y: 1 }, { scale: 1, y: 0, duration: reducedMotion ? 0 : .38, ease: 'back.out(1.7)', overwrite: 'auto' });
 }
 function setCircuitState(circuit: Circuit, on: boolean, focus = true): void {
-  circuit.on = on; animateCircuit(circuit); updateCircuitButton(circuit); syncRoomAtmosphere();
+  circuit.on = on; animateCircuit(circuit); updateCircuitButton(circuit); updateOrbMenu(); syncRoomAtmosphere();
   const allOff = [...circuitMap.values()].every((item) => !item.on); allOffButton?.classList.toggle('is-active', allOff); allOffButton?.setAttribute('aria-pressed', String(allOff));
   if (focus) focusCircuit(circuit);
 }
