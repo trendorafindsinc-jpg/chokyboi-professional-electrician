@@ -41,7 +41,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.16;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.domElement.setAttribute('aria-label', 'Interactive 3D home. Drag to look around and tap the wall switches to control room lighting.');
+renderer.domElement.setAttribute('aria-label', 'Interactive 3D house. Click the building to enter, then drag to explore rooms and operate the lighting controls.');
 host.prepend(renderer.domElement);
 
 const mat = (color: THREE.ColorRepresentation, roughness = .62, metalness = 0, options: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...options });
@@ -265,11 +265,44 @@ rounded(1.12,.42,.06,.035,darkAppliance,22,1.75,-24.25,4);
 for(const z of [-21.5,-18.5]) { rounded(1.8,1.65,1.3,.12,darkAppliance,17,.85,z,5); const ledDot=new THREE.Mesh(new THREE.SphereGeometry(.055,12,8),new THREE.MeshBasicMaterial({color:'#7ee3ad'}));ledDot.position.set(16.06,1.2,z);scene.add(ledDot);utilityCircuit.meshes.push(ledDot); }
 for(const x of [15,18,21]) { const light=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.04,20),mat('#dcffec',.2,0,{emissive:'#79e4aa',emissiveIntensity:.65}));light.position.set(x,5.55,-20);scene.add(light);utilityCircuit.meshes.push(light);point(utilityCircuit,x,4.7,-20); }
 
-const cameraTarget = { position: new THREE.Vector3(...views.overview.position) };
-const lookTarget = { position: new THREE.Vector3(...views.overview.target) };
+
+// Exterior arrival view: the complete home is the first thing visitors see.
+const interiorObjects = [...scene.children];
+interiorObjects.forEach((object) => { object.visible = false; });
+const exterior = new THREE.Group();
+exterior.name = 'Chokyboi exterior house';
+scene.add(exterior);
+const exteriorTargets: THREE.Object3D[] = [];
+const exteriorMat = (color:string,roughness=.55,metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
+const facade=exteriorMat('#e8e3d9',.72), facadeShade=exteriorMat('#b8b6ad',.68), darkTrim=exteriorMat('#26323a',.34,.38), windowGlass=new THREE.MeshPhysicalMaterial({color:'#9bc4d1',roughness:.12,metalness:.18,transmission:.28,transparent:true,opacity:.78,emissive:'#304e5a',emissiveIntensity:.18}), warmGlass=new THREE.MeshStandardMaterial({color:'#f6d8a8',emissive:'#e8a85f',emissiveIntensity:.42,roughness:.22}), exteriorWood=exteriorMat('#76523c',.38,.08), exteriorStone=exteriorMat('#9b9b91',.82);
+function extBox(w:number,h:number,d:number,material:THREE.Material,x:number,y:number,z:number,hit=false):THREE.Mesh {
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material); mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; exterior.add(mesh); if(hit) exteriorTargets.push(mesh); return mesh;
+}
+function extSphere(radius:number,material:THREE.Material,x:number,y:number,z:number):THREE.Mesh {
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(radius,18,14),material); mesh.position.set(x,y,z); mesh.scale.y=.62; exterior.add(mesh); return mesh;
+}
+// Modern two-storey residence with balcony, broad glazing and a recessed entrance.
+extBox(18,.45,14,exteriorStone,0,.15,0);
+extBox(17.4,8.7,13.2,facade,0,4.55,0,true);
+extBox(18.2,.35,13.8,darkTrim,0,8.98,0,true);
+extBox(18.5,.28,14.1,facadeShade,0,9.2,0,true);
+extBox(18.4,.18,14.2,darkTrim,0,9.36,0,true);
+for(const x of [-7.6,-3.8,3.8,7.6]){extBox(2.75,2.35,.16,darkTrim,x,6.45,6.68,true);extBox(2.48,2.08,.08,warmGlass,x,6.45,6.57);extBox(.07,2.12,.12,facadeShade,x,6.45,6.49);extBox(2.5,.07,.12,facadeShade,x,6.45,6.49);}
+for(const x of [-6.9,-2.3,2.3,6.9]){extBox(2.2,1.45,.16,darkTrim,x,2.45,6.68,true);extBox(1.94,1.19,.08,windowGlass,x,2.45,6.57);extBox(.06,1.2,.1,facadeShade,x,2.45,6.49);}
+extBox(2.2,3.65,.22,darkTrim,0,2.05,6.72,true);extBox(1.85,3.28,.1,exteriorWood,0,2.05,6.57);extBox(.08,.08,.1,brass,.68,2,6.48);
+extBox(5.2,.22,2.15,darkTrim,0,5.05,7.75,true);for(const x of [-2.35,2.35])extBox(.2,3.2,.2,darkTrim,x,3.55,7.95);extBox(5.5,.12,2.35,brass,0,3.55,7.78);extBox(5.1,.12,1.65,windowGlass,0,4.25,7.77);
+for(let i=0;i<4;i++)extBox(3.1,.12,.7,exteriorStone,0,.42+i*.13,8.1+i*.65);
+extBox(28,.18,25,exteriorMat('#687c63',.95),0,-.18,0);extBox(3.5,.12,12,exteriorStone,0,.02,14.3);
+for(const x of [-11,-9,9,11]){extBox(.28,2.1,.28,exteriorMat('#624a37'),x,1,2);extSphere(1.45,exteriorMat('#526d57',.9),x,2.45,2);extSphere(1.1,exteriorMat('#67816a',.9),x+.45,3,2.15);}
+exterior.add(new THREE.HemisphereLight('#e9f3ff','#7a6b58',1.65));
+const outdoorKey=new THREE.DirectionalLight('#fff0d8',2.35);outdoorKey.position.set(-8,14,12);outdoorKey.castShadow=true;outdoorKey.shadow.mapSize.set(1024,1024);exterior.add(outdoorKey);
+let isExterior=true;
+
+const cameraTarget = { position: new THREE.Vector3(0, 7.5, 29) };
+const lookTarget = { position: new THREE.Vector3(0, 4.2, 0) };
 const orbit = { yaw: 0, pitch: 0 };
 const roomMood = { nightMix: 0 };
-let currentPosition = new THREE.Vector3(...views.overview.position), currentLook = new THREE.Vector3(...views.overview.target), dragging: { x: number; y: number } | null = null;
+let currentPosition = new THREE.Vector3(0, 7.5, 29), currentLook = new THREE.Vector3(0, 4.2, 0), dragging: { x: number; y: number } | null = null;
 
 function updateRoomAtmosphere(): void {
   currentSkyColor.copy(daySkyColor).lerp(nightSkyColor, roomMood.nightMix);
@@ -303,10 +336,47 @@ function focusScene(markup: string, position: [number, number, number], target: 
   timeline.fromTo(content, { autoAlpha: 0, y: 17, scale: .965, filter: 'blur(6px)' }, { autoAlpha: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: reducedMotion ? 0 : .52, ease: 'power3.out', clearProps: 'filter' }, 0);
   timeline.fromTo(details, { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: reducedMotion ? 0 : .38, stagger: reducedMotion ? 0 : .045, ease: 'power3.out', clearProps: 'transform,opacity,visibility' }, .04);
 }
-function renderContent(key: ViewKey): void {
-  const item = views[key];
-  const markup = `<p class="content-eyebrow">${item.eyebrow}</p><h1>${item.title.replace('\n', '<br>')}</h1><p class="content-copy">${item.copy}</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Ask Chokyboi about this <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> QUICK RESPONSE</span></div>`;
-  focusScene(markup, item.position, item.target);
+const showcaseLines: Record<ViewKey,string[]> = {
+ overview:['Power, done properly.','Showcasing safer home wiring.','Showcasing thoughtful electrical details.','Powering the way your home works.'],
+ wiring:['A safer setup starts here.','Showcasing careful wiring routes.','Built around the needs of your home.'],
+ repairs:['Let’s find the source of it.','Showcasing careful fault finding.','Restoring power with a clear plan.'],
+ solar:['Keep essential power close.','Showcasing dependable backup power.','Designed around the way you use energy.'],
+ installations:['The finishing touches matter.','Showcasing lighting with purpose.','Every connection has a place.'],
+ contact:['Let’s get your project moving.','Showcasing service built around you.','Your next electrical project starts here.'],
+ lighting:['Every layer has a purpose.','Showcasing light from every angle.','A better mood, one circuit at a time.'],
+ bedroom:['Rest, with every detail in its place.','Showcasing comfort behind the switch.','Power planned around your routine.'],
+ kitchen:['Power for the heart of the home.','Showcasing practical kitchen power.','Every appliance, carefully considered.'],
+ bathroom:['Light, comfort and protection.','Showcasing safer wet-area electrical work.','The right details matter in every zone.'],
+ utility:['The systems behind every switch.','Showcasing the power that supports the home.','Protection, distribution and backup power.']
+};
+let showcaseTimer:number|undefined;
+let showcaseIndex=0;
+function setShowcasePhrases(phrases:string[]):void {
+ if(showcaseTimer!==undefined) window.clearInterval(showcaseTimer);
+ showcaseIndex=0;
+ showcaseTimer=window.setInterval(()=>{
+  const title=content!.querySelector<HTMLElement>('[data-showcase-title]');
+  if(!title||phrases.length<2)return;
+  showcaseIndex=(showcaseIndex+1)%phrases.length;
+  const next=phrases[showcaseIndex].replace(/\\n/g,'<br>');
+  if(reducedMotion){title.innerHTML=next;return;}
+  gsap.to(title,{autoAlpha:0,y:-8,duration:.22,ease:'power2.in',onComplete:()=>{
+   title.innerHTML=next;
+   gsap.fromTo(title,{autoAlpha:0,y:9},{autoAlpha:1,y:0,duration:.34,ease:'power3.out',clearProps:'transform,opacity,visibility'});
+  }});
+ },4600);
+}
+function renderContent(key:ViewKey):void {
+ const item=views[key];
+ const markup=`<p class="content-eyebrow">${item.eyebrow}</p><h1 data-showcase-title aria-live="off">${item.title.replace('\\n','<br>')}</h1><p class="content-copy">${item.copy}</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Ask Chokyboi about this <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> QUICK RESPONSE</span></div>`;
+ focusScene(markup,item.position,item.target);
+ setShowcasePhrases(showcaseLines[key]);
+}
+function showExteriorIntro():void {
+ const phrases=['A home wired for the way you live.','Showcasing smarter spaces.','Showcasing thoughtful electrical work.','Explore what powers every room.'];
+ const markup=`<p class="content-eyebrow">CHOKYBOI / THE ELECTRICAL HOME</p><h1 data-showcase-title aria-live="off">A home wired for the way you live.</h1><p class="content-copy">Take in the whole house, then click the building to step inside and explore the electrical details room by room.</p><div class="content-actions"><span class="response-note"><i></i> CLICK THE HOUSE TO ENTER</span></div>`;
+ focusScene(markup,[0,7.5,29],[0,4.2,0],1.1);
+ setShowcasePhrases(phrases);
 }
 const lightingProfiles: Record<string, { position: [number, number, number]; target: [number, number, number]; title: string; eyebrow: string; copy: string }> = {
   Cove: { position: [-1.7, 4.1, 3.6], target: [-1.8, 6.05, -2.2], title: 'A soft glow, tucked away.', eyebrow: 'CONCEALED COVE LIGHTING', copy: 'Chokyboi can plan the strip placement, wire the circuit and fit a clean cove finish suited to your ceiling.' },
@@ -336,6 +406,7 @@ function focusCircuit(circuit: Circuit): void {
   const profile = lightingProfiles[circuit.name]; if (!profile) return;
   const markup = `<p class="content-eyebrow">${profile.eyebrow} <span class="live-state ${circuit.on ? 'is-on' : ''}">${circuit.on ? 'ON' : 'OFF'}</span></p><h1>${profile.title}</h1><p class="content-copy">${profile.copy}</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Ask Chokyboi about this <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> CIRCUIT ${circuit.on ? 'ACTIVE' : 'OFF'}</span></div>`;
   focusScene(markup, profile.position, profile.target, 1.45);
+  setShowcasePhrases([profile.title, 'Showcasing ' + profile.eyebrow.toLowerCase() + '.', 'Planned for comfort, safety and everyday use.']);
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.classList.remove('is-active'));
 }
 function updateCircuitButton(circuit: Circuit): void {
@@ -350,11 +421,13 @@ function setCircuitState(circuit: Circuit, on: boolean, focus = true): void {
   if (focus) focusCircuit(circuit);
 }
 function showNightOverview(): void {
-  const markup = `<p class="content-eyebrow">NIGHT SCENE <span class="live-state">ALL CIRCUITS OFF</span></p><h1>City light takes over.</h1><p class="content-copy">With every circuit off, the room drops to its night ambience. Switch on a single fixture to see its light stay close to the fitting.</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Plan your lighting <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> ROOM AT NIGHT</span></div>`;
+  const markup = `<p class="content-eyebrow">NIGHT SCENE <span class="live-state">ALL CIRCUITS OFF</span></p><h1 data-showcase-title aria-live="off">City light takes over.</h1><p class="content-copy">With every circuit off, the room drops to its night ambience. Switch on a single fixture to see its light stay close to the fitting.</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Plan your lighting <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> ROOM AT NIGHT</span></div>`;
   focusScene(markup, views.overview.position, views.overview.target, 1.5);
+  setShowcasePhrases(['City light takes over.','A different mood after dark.','One switch at a time.']);
 }
 function selectView(key: ViewKey): void { renderContent(key); document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.classList.toggle('is-active', button.dataset.view === key)); document.querySelectorAll<HTMLButtonElement>('[data-room]').forEach((button) => button.classList.toggle('is-active', button.dataset.room === key)); }
-renderContent('overview');
+showExteriorIntro();
+hotspotsRoot.style.display='none';
 const hotspotDefinitions: { label: string; view: ViewKey; point: THREE.Vector3 }[] = [
   { label: 'FEATURE LIGHTING', view: 'installations', point: new THREE.Vector3(-2.2, 4.9, -5.46) },
   { label: 'CRYSTAL CHANDELIER', view: 'lighting', point: new THREE.Vector3(0, 5.82, 0) },
@@ -426,6 +499,7 @@ switchAssist.querySelector('.assist-confirm')?.addEventListener('click', () => {
 // A draggable glowing orb opens a radial switch menu.
 const orb = document.createElement('div');
 orb.className = 'switch-orb-wrap';
+orb.hidden = true;
 orb.innerHTML = '<div class="switch-orb-menu" aria-label="Lighting switches"></div><button class="switch-orb" type="button" aria-label="Open lighting switches" aria-expanded="false"><span class="orb-core"></span><span class="orb-ring"></span><span class="orb-hint">SWITCHES</span></button>';
 host.append(orb);
 const orbButton = orb.querySelector<HTMLButtonElement>('.switch-orb')!;
@@ -474,8 +548,21 @@ orbButton.addEventListener('pointercancel',()=>{orbDrag=null; orb.classList.remo
 const roomSidebarToggle=document.createElement('button');
 roomSidebarToggle.className='room-sidebar-toggle'; roomSidebarToggle.type='button';
 roomSidebarToggle.setAttribute('aria-expanded','false'); roomSidebarToggle.innerHTML='<span>⌂</span><small>ROOMS</small>';
+roomSidebarToggle.hidden=true;
 host.append(roomSidebarToggle);
 const roomDock=document.querySelector<HTMLElement>('.room-dock');
+function enterHouse():void {
+ if(!isExterior)return;
+ isExterior=false;
+ exterior.visible=false;
+ interiorObjects.forEach((object)=>{object.visible=true;});
+ hotspotsRoot!.style.display='';
+ orb.hidden=false;
+ roomSidebarToggle.hidden=false;
+ const dragHint=document.querySelector<HTMLElement>('.drag-hint');
+ if(dragHint)dragHint.style.display='';
+ selectView('overview');
+}
 roomSidebarToggle.addEventListener('click',()=>{
   const open=roomDock?.classList.toggle('is-open') ?? false;
   roomSidebarToggle.classList.toggle('is-open',open);
@@ -492,11 +579,20 @@ syncRoomAtmosphere();
 
 let pointerOrigin = { x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerdown', (event) => { pointerOrigin = { x: event.clientX, y: event.clientY }; dragging = { x: event.clientX, y: event.clientY }; renderer.domElement.setPointerCapture(event.pointerId); });
+const exteriorRaycaster=new THREE.Raycaster();
+const exteriorPointer=new THREE.Vector2();
 const switchRaycaster = new THREE.Raycaster();
 const switchPointer = new THREE.Vector2();
 renderer.domElement.addEventListener('pointerup', (event) => {
   const moved = Math.hypot(event.clientX - pointerOrigin.x, event.clientY - pointerOrigin.y);
-  if (moved < 8 && interactiveSwitches.length) {
+  if(moved<8&&isExterior){
+    const rect=renderer.domElement.getBoundingClientRect();
+    exteriorPointer.x=((event.clientX-rect.left)/rect.width)*2-1;
+    exteriorPointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
+    exteriorRaycaster.setFromCamera(exteriorPointer,camera);
+    if(exteriorRaycaster.intersectObjects(exteriorTargets,false).length)enterHouse();
+  }
+  if(moved<8&&!isExterior&&interactiveSwitches.length){
     const rect = renderer.domElement.getBoundingClientRect();
     switchPointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     switchPointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
