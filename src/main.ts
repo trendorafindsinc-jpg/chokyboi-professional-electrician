@@ -41,7 +41,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.16;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.domElement.setAttribute('aria-label', 'Interactive 3D room. Drag to look around.');
+renderer.domElement.setAttribute('aria-label', 'Interactive 3D home. Drag to look around and tap the wall switches to control room lighting.');
 host.prepend(renderer.domElement);
 
 const mat = (color: THREE.ColorRepresentation, roughness = .62, metalness = 0, options: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...options });
@@ -150,6 +150,16 @@ for (const [color, points] of [[0xffae6d, [[7.75, 2.6, 0], [7.75, 6.1, 0], [0, 6
 // No downloaded room meshes or converted stock artefacts are used.
 const roomWall = mat('#d9d4cb', .82), roomFloor = mat('#b7b4ae', .55), roomTrim = mat('#b68b5b', .34, .55);
 const bedFabric = mat('#a9aeb6', .94), bedWood = mat('#684b3a', .48), cabinetCream = mat('#e7e2d8', .42), darkAppliance = mat('#30383d', .28, .32);
+const interactiveSwitches: THREE.Object3D[] = [];
+function wallSwitch(c: Circuit, cx: number, cz: number): void {
+  const plate = rounded(.075, .78, .48, .055, mat('#d9e0e3', .26, .22), cx + 6.82, 1.55, cz, 4);
+  plate.castShadow = false;
+  const rocker = rounded(.09, .25, .16, .035, mat('#fff0d4', .22, .08, { emissive:'#ffcf87', emissiveIntensity:.5 }), cx + 6.74, 1.56, cz, 4);
+  rocker.castShadow = false;
+  rocker.userData.circuitName = c.name;
+  c.meshes.push(rocker);
+  interactiveSwitches.push(rocker);
+}
 function roomShell(cx: number, cz: number, tone: THREE.Material = roomWall): void {
   box(14, .22, 14, roomFloor, cx, -.14, cz, false);
   box(14, 5.8, .2, tone, cx, 2.8, cz - 7);
@@ -163,6 +173,11 @@ const bedroomCircuit = circuit('Bedroom', 0xffc3a0, .82, 7.5);
 const kitchenCircuit = circuit('Kitchen', 0xffe0a0, .9, 8);
 const bathroomCircuit = circuit('Bathroom', 0x9edcff, .62, 5);
 const utilityCircuit = circuit('Power room', 0x8ce6bb, .75, 6);
+wallSwitch(circuitMap.get('Chandelier')!, 0, 0);
+wallSwitch(bedroomCircuit, 18, 0);
+wallSwitch(kitchenCircuit, -18, 0);
+wallSwitch(bathroomCircuit, 0, -18);
+wallSwitch(utilityCircuit, 18, -18);
 roomShell(18, 0);
 // Bedroom: custom bed, upholstered headboard, side tables, wardrobe, pendant and reading lights.
 box(5.1, .34, 2.7, bedWood, 18, .28, 2.2);
@@ -339,8 +354,25 @@ const allOffButton = document.querySelector<HTMLButtonElement>('#all-off');
 allOffButton?.addEventListener('click', () => { for (const circuit of circuitMap.values()) { circuit.on = false; animateCircuit(circuit); updateCircuitButton(circuit); } allOffButton.classList.add('is-active'); allOffButton.setAttribute('aria-pressed', 'true'); gsap.fromTo(allOffButton, { scale: .96, y: 1 }, { scale: 1, y: 0, duration: reducedMotion ? 0 : .38, ease: 'back.out(1.7)', overwrite: 'auto' }); syncRoomAtmosphere(); showNightOverview(); });
 syncRoomAtmosphere();
 
-renderer.domElement.addEventListener('pointerdown', (event) => { dragging = { x: event.clientX, y: event.clientY }; renderer.domElement.setPointerCapture(event.pointerId); });
-renderer.domElement.addEventListener('pointerup', () => { dragging = null; }); renderer.domElement.addEventListener('pointercancel', () => { dragging = null; });
+let pointerOrigin = { x: 0, y: 0 };
+renderer.domElement.addEventListener('pointerdown', (event) => { pointerOrigin = { x: event.clientX, y: event.clientY }; dragging = { x: event.clientX, y: event.clientY }; renderer.domElement.setPointerCapture(event.pointerId); });
+const switchRaycaster = new THREE.Raycaster();
+const switchPointer = new THREE.Vector2();
+renderer.domElement.addEventListener('pointerup', (event) => {
+  const moved = Math.hypot(event.clientX - pointerOrigin.x, event.clientY - pointerOrigin.y);
+  if (moved < 8 && interactiveSwitches.length) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    switchPointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    switchPointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    switchRaycaster.setFromCamera(switchPointer, camera);
+    const hit = switchRaycaster.intersectObjects(interactiveSwitches, true)[0];
+    const name = hit?.object.userData.circuitName as string | undefined;
+    const target = name ? circuitMap.get(name) : undefined;
+    if (target) setCircuitState(target, !target.on);
+  }
+  dragging = null;
+});
+renderer.domElement.addEventListener('pointercancel', () => { dragging = null; });
 renderer.domElement.addEventListener('pointermove', (event) => { if (!dragging) return; orbit.yaw += (event.clientX - dragging.x) * .004; orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + (event.clientY - dragging.y) * .003, -.42, .48); dragging = { x: event.clientX, y: event.clientY }; });
 function resize(): void { const w = host!.clientWidth; const h = host!.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 700 ? 67 : 51; camera.updateProjectionMatrix(); }
 const observer = new ResizeObserver(resize); observer.observe(host); resize();
