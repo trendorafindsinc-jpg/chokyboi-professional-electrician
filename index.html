@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#c9ced5" />
+  <meta name="description" content="Explore the Chokyboi Professional Electrician portfolio inside an interactive 3D home. Tap the room’s features, test the lighting circuits and chat on WhatsApp." />
+  <title>Chokyboi Professional Electrician | Interactive room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <main id="room" class="immersive-app" aria-label="Chokyboi interactive 3D electrician portfolio">
+    <div id="scene" class="scene">
+      <div class="scene-wash" aria-hidden="true"></div>
+      <a class="brand" href="#room" aria-label="Chokyboi Professional Electrician room">
+        <span class="brand-mark" aria-hidden="true">CB<span></span></span>
+        <span class="brand-copy"><b>CHOKYBOI</b><small>PROFESSIONAL ELECTRICIAN</small></span>
+      </a>
+      <div class="top-actions">
+        <div class="availability"><i></i><span>AVAILABLE 24/7</span></div>
+        <a class="contact-link" href="https://wa.me/message/GNX3YLT63S6TA1" target="_blank" rel="noreferrer">Let’s talk <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="scene-heading"><span>THE ELECTRICAL HOME</span><i></i><span>01 / ROOM TOUR</span></div>
+      <div id="hotspots" class="hotspots" aria-label="Explore room features"></div>
+      <aside id="content" class="feature-card" aria-live="polite"></aside>
+      <div class="room-toolbar">
+        <div class="toolbar-label"><span class="light-label"><i class="toolbar-live"></i> LIGHTING CIRCUITS</span><button id="all-off" class="all-off" type="button" aria-pressed="false">ALL OFF <span aria-hidden="true">◐</span></button></div>
+        <div id="switches" class="switches"></div>
+      </div>
+      <div class="drag-hint"><span aria-hidden="true">↔</span> DRAG TO LOOK AROUND</div>
+      <div class="room-footnote">Tap a room feature to explore the work <span>•</span> Chokyboi electrician</div>
+    </div>
+  </main>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,262 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { gsap } from 'gsap';
+import './style.css';
+
+type ViewKey = 'overview' | 'wiring' | 'repairs' | 'solar' | 'installations' | 'contact' | 'lighting';
+type Circuit = { name: string; color: number; intensity: number; range: number; on: boolean; lights: THREE.PointLight[]; meshes: THREE.Mesh[] };
+type View = { eyebrow: string; title: string; copy: string; position: [number, number, number]; target: [number, number, number] };
+const WA = 'https://wa.me/message/GNX3YLT63S6TA1';
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const views: Record<ViewKey, View> = {
+  overview: { eyebrow: 'WELCOME TO CHOKYBOI', title: 'Power, done\nproperly.', copy: 'Electrical work carried out with care, clear communication and a clean finish. Explore the room and test the lighting circuits.', position: [0, 3.35, 8], target: [0, 2.3, -2] },
+  wiring: { eyebrow: '01 / WIRING', title: 'A safer setup\nstarts here.', copy: 'House wiring and rewiring, planned to suit your space and installed with attention to the details you can’t see.', position: [-2.5, 3.1, 3.4], target: [0, 2.5, -5] },
+  repairs: { eyebrow: '02 / FAULTS & REPAIRS', title: 'Let’s find the\nsource of it.', copy: 'Fault finding and electrical repairs for homes. Share what’s happening and we’ll talk through the next step.', position: [4.4, 2.6, 2.4], target: [7.7, 1.8, 0] },
+  solar: { eyebrow: '03 / BACKUP POWER', title: 'Keep essential\npower close.', copy: 'Inverter and solar installation, with a setup suited to your power needs and the way you use your home.', position: [1.8, 2.8, 2.6], target: [0, 2, -5.6] },
+  installations: { eyebrow: '04 / INSTALLATIONS', title: 'The finishing\ntouches matter.', copy: 'Lighting, sockets, switches, AC and water heater connections, generator changeover, prepaid meters and DB boards.', position: [-1.5, 3.2, 3], target: [-5, 1.3, 2] },
+  contact: { eyebrow: 'GET IN TOUCH', title: 'Let’s get your\nproject moving.', copy: 'Fully active 24/7. Send a message to discuss your electrical work or arrange a site visit.', position: [0, 3, 8], target: [0, 2.1, -2] },
+  lighting: { eyebrow: 'LIGHTING DESIGN', title: 'Every layer has\na purpose.', copy: 'Explore the chandelier, cove, wall accents, pendant and step lights. Turn every circuit off to see the room settle into night.', position: [0, 3.1, 7.1], target: [0, 4.9, 0] },
+};
+
+const host = document.querySelector<HTMLDivElement>('#scene');
+const content = document.querySelector<HTMLDivElement>('#content');
+const switchRoot = document.querySelector<HTMLDivElement>('#switches');
+const hotspotsRoot = document.querySelector<HTMLDivElement>('#hotspots');
+if (!host || !content || !switchRoot || !hotspotsRoot) throw new Error('Portfolio layout is incomplete.');
+
+const scene = new THREE.Scene();
+const daySkyColor = new THREE.Color('#c2c7d0'); const nightSkyColor = new THREE.Color('#09111d'); const currentSkyColor = daySkyColor.clone();
+scene.background = new THREE.Color('#bfc4d0');
+scene.fog = new THREE.Fog('#bfc4d0', 20, 42);
+const camera = new THREE.PerspectiveCamera(50, 1, .1, 70);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.7));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.16;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.domElement.setAttribute('aria-label', 'Interactive 3D room. Drag to look around.');
+host.prepend(renderer.domElement);
+
+const mat = (color: THREE.ColorRepresentation, roughness = .62, metalness = 0, options: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...options });
+const cream = mat('#e9e4d8', .48), wallMat = mat('#ddd8cf', .78), charcoal = mat('#20232a', .42, .44), walnut = mat('#79543e', .42), fabric = mat('#596676', .92), fabricLight = mat('#aeb2b6', .92), metal = mat('#c0c5c8', .24, .82), brass = mat('#d6a968', .3, .72), glass = mat('#b9d8de', .12, .14, { transparent: true, opacity: .27 });
+const circuitMap = new Map<string, Circuit>();
+function circuit(name: string, color: number, intensity: number, range: number): Circuit { const value = { name, color, intensity, range, on: true, lights: [], meshes: [] }; circuitMap.set(name, value); return value; }
+function box(w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number, shadows = true): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material); mesh.position.set(x, y, z); mesh.castShadow = shadows; mesh.receiveShadow = true; scene.add(mesh); return mesh;
+}
+function rounded(w: number, h: number, d: number, radius: number, material: THREE.Material, x: number, y: number, z: number, segments = 4): THREE.Mesh {
+  const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, segments, radius), material); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); return mesh;
+}
+function tube(points: [number, number, number][], radius: number, material: THREE.Material, parent: THREE.Object3D = scene): THREE.Mesh {
+  const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(24, points.length * 12), radius, 8, false), material); mesh.castShadow = true; parent.add(mesh); return mesh;
+}
+function point(c: Circuit, x: number, y: number, z: number): void { const l = new THREE.PointLight(c.color, c.intensity, c.range, 1.5); l.position.set(x, y, z); l.castShadow = false; scene.add(l); c.lights.push(l); }
+
+const ambientLight = new THREE.HemisphereLight('#f5f2ff', '#75604d', 1.08); scene.add(ambientLight);
+const keyLight = new THREE.DirectionalLight('#fff1d8', 2.4); keyLight.position.set(-4, 9, 7); keyLight.castShadow = true; keyLight.shadow.mapSize.set(1024, 1024); keyLight.shadow.camera.left = -12; keyLight.shadow.camera.right = 12; keyLight.shadow.camera.top = 12; keyLight.shadow.camera.bottom = -12; scene.add(keyLight);
+const moonLight = new THREE.DirectionalLight('#9aa9db', 0); moonLight.position.set(-7, 7, -8); scene.add(moonLight);
+const cove = circuit('Cove', 0xffd39e, .92, 9), accents = circuit('Wall accents', 0xffb768, .72, 5.5), pendant = circuit('Pendant', 0xffe7c4, .9, 6.2), media = circuit('Media wall', 0xffb06f, .4, 3.6), chandelier = circuit('Chandelier', 0xffe9c9, 1.05, 7.5), sconces = circuit('Sconces', 0xffc58c, .62, 4.8), steps = circuit('Step lights', 0xffbd79, .38, 3.8), floorLampCircuit = circuit('Floor lamp', 0xffd39e, .58, 4.7);
+point(cove, -4.5, 5.8, 0); point(cove, 4.5, 5.8, 0); point(accents, -2.3, 2.8, -5.25); point(accents, 2.3, 2.8, -5.25); point(pendant, -5, 2.7, 2); point(media, 0, 2.05, -5.1); point(chandelier, 0, 4.95, .1); point(chandelier, .65, 5.05, .1); point(sconces, -2.85, 3.05, -5.1); point(sconces, 2.85, 3.05, -5.1); point(steps, -3.7, .8, -2.6); point(floorLampCircuit, 3.7, 2.4, 2.55);
+
+// Architectural shell, feature wall and glass mezzanine.
+box(16, .24, 14, mat('#b8b9bf', .3), 0, -.14, 0); box(16, 6.4, .2, wallMat, 0, 3.1, -6); box(.2, 6.4, 14, wallMat, -8, 3.1, 0); box(.2, 6.4, 14, wallMat, 8, 3.1, 0); box(16, .18, 14, mat('#d7d4cf'), 0, 6.42, 0, false);
+box(6.1, 5.5, .2, walnut, 0, 2.95, -5.82); box(4.45, 5.16, .11, mat('#e4dfd6', .26, .08), 0, 2.95, -5.66);
+// Finished distribution board plus an installed inverter and battery bank on the service wall.
+rounded(.17, 1.72, 1.2, .07, mat('#f0eee8', .35), 7.84, 1.78, 0, 5); rounded(.025, 1.42, .92, .025, mat('#242b31', .25), 7.735, 1.78, 0, 3); for (let row = 0; row < 3; row++) for (let col = 0; col < 5; col++) { const breaker = rounded(.06, .2, .105, .015, mat('#56616a', .42), 7.71, 1.27 + row * .42, -.31 + col * .155, 2); breaker.castShadow = false; }
+rounded(.23, 1.18, .86, .08, mat('#eeeae1', .32), 7.83, 2.08, -2.15, 5); rounded(.025, .4, .29, .012, mat('#252c31', .2), 7.695, 2.2, -2.15, 3); rounded(.035, .065, .07, .015, mat('#80c78c', .3, 0, { emissive: '#38a94d', emissiveIntensity: .7 }), 7.66, 2.47, -2.15, 3); for (const z of [-2.59, -1.71]) { rounded(.52, .64, .54, .055, mat('#343a3d', .42), 7.79, .44, z, 4); rounded(.012, .34, .025, .008, mat('#80c78c', .3, 0, { emissive: '#38a94d', emissiveIntensity: .4 }), 7.513, .46, z, 2); }
+for (const x of [-2.3, 2.3]) { const trim = box(.035, 5.1, .035, brass, x, 2.95, -5.56, false); circuitMap.get('Wall accents')?.meshes.push(trim); }
+for (const side of [-1, 1]) { box(2.25, .34, 10, cream, side * 6.78, 3.58, -.55); const panel = box(.055, .91, 10, glass, side * 5.66, 4.18, -.55); panel.castShadow = false; tube([[side * 5.68, 3.44, 4.5], [side * 5.3, 3.44, 1], [side * 5.55, 3.44, -2.2], [side * 3.5, 3.44, -5.35]], .035, mat('#d7aa71', .25, .6)); }
+const covePoints: [number, number, number][] = [[-5, 6.18, -3.1], [0, 6.18, -4.5], [5, 6.18, -3.1], [4.1, 6.18, 3], [0, 6.18, 4.1], [-4.6, 6.18, 3], [-5, 6.18, -3.1]]; const coveStrip = tube(covePoints, .045, mat('#ffcf97', .25, .2, { emissive: '#b96728', emissiveIntensity: .55 })); circuitMap.get('Cove')?.meshes.push(coveStrip);
+// A full-height window gives the all-off state a believable night view.
+function cityTexture(night: boolean): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 512; const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Canvas texture could not be created.');
+  const sky = ctx.createLinearGradient(0, 0, 0, 512); sky.addColorStop(0, night ? '#10182a' : '#80a9c8'); sky.addColorStop(.68, night ? '#25334c' : '#d8cbb5'); sky.addColorStop(1, night ? '#39404b' : '#aaa9a2'); ctx.fillStyle = sky; ctx.fillRect(0, 0, 1024, 512);
+  if (night) { ctx.fillStyle = '#f2e5c7'; ctx.beginPath(); ctx.arc(780, 92, 31, 0, Math.PI * 2); ctx.fill(); for (let i = 0; i < 52; i++) { ctx.fillStyle = `rgba(242,237,218,${.24 + (i % 3) * .18})`; ctx.fillRect((i * 173) % 1000, (i * 71) % 210, 2, 2); } }
+  for (let x = -4; x < 1040; x += 72) { const height = 130 + ((x * 31 + 4096) % 190); const top = 490 - height; ctx.fillStyle = night ? '#151e2d' : '#7d8788'; ctx.fillRect(x, top, 62, height); ctx.fillStyle = night ? '#efbd73' : '#e9dfc9'; for (let y = top + 15; y < 485; y += 22) for (let wx = x + 9; wx < x + 56; wx += 16) { const lit = (Math.floor(x + y + wx) % (night ? 4 : 7)) !== 0; if (lit) { ctx.globalAlpha = night ? .7 : .22; ctx.fillRect(wx, y, 6, 9); } } }
+  ctx.globalAlpha = 1; const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture;
+}
+const dayWindowMaterial = new THREE.MeshBasicMaterial({ map: cityTexture(false), transparent: true, depthWrite: false, side: THREE.DoubleSide });
+const nightWindowMaterial = new THREE.MeshBasicMaterial({ map: cityTexture(true), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+const dayWindow = new THREE.Mesh(new THREE.PlaneGeometry(5.55, 3.12), dayWindowMaterial); dayWindow.position.set(-7.84, 3.12, 0); dayWindow.rotation.y = Math.PI / 2; dayWindow.renderOrder = 1; scene.add(dayWindow);
+const nightWindow = new THREE.Mesh(new THREE.PlaneGeometry(5.55, 3.12), nightWindowMaterial); nightWindow.position.set(-7.82, 3.12, 0); nightWindow.rotation.y = Math.PI / 2; nightWindow.renderOrder = 2; scene.add(nightWindow);
+const windowFrameMaterial = mat('#564c42', .36, .25); for (const y of [1.53, 4.71]) box(.11, .09, 5.68, windowFrameMaterial, -7.78, y, 0); for (const z of [-2.84, 0, 2.84]) box(.11, 3.18, .09, windowFrameMaterial, -7.78, 3.12, z);
+// Layered crystal chandelier: brass canopy, three rings, candle bulbs and hanging prisms.
+const chandelierMetal = mat('#bd965c', .22, .78), chandelierBulb = mat('#fff0d5', .16, .06, { emissive: '#ffcf82', emissiveIntensity: .88 });
+const canopy = new THREE.Mesh(new THREE.CylinderGeometry(.28, .34, .09, 32), chandelierMetal); canopy.position.set(0, 6.26, 0); scene.add(canopy); tube([[0, 6.21, 0], [0, 5.65, 0]], .025, chandelierMetal);
+const chandelierCore = new THREE.Mesh(new THREE.CylinderGeometry(.08, .13, .68, 16), chandelierMetal); chandelierCore.position.set(0, 5.25, 0); scene.add(chandelierCore);
+for (const [radius, y, count] of [[1.28, 5.2, 16], [.96, 4.9, 14], [.62, 4.62, 10]] as [number, number, number][]) {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, .028, 8, 64), chandelierMetal); ring.position.set(0, y, 0); ring.rotation.x = Math.PI / 2; scene.add(ring); chandelier.meshes.push(ring);
+  for (let i = 0; i < count; i++) { const a = (i / count) * Math.PI * 2; const x = Math.cos(a) * radius, z = Math.sin(a) * radius; const crystalY = y - .28 - (i % 3) * .08; tube([[x, y - .03, z], [x, crystalY, z]], .006, chandelierMetal); const prism = new THREE.Mesh(new THREE.OctahedronGeometry(.07 + (i % 3) * .012), mat('#c4d5dc', .13, .14, { transparent: true, opacity: .82, emissive: '#ffe0aa', emissiveIntensity: .22 })); prism.position.set(x, crystalY - .08, z); prism.scale.y = 1.65; scene.add(prism); chandelier.meshes.push(prism); }
+}
+for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, x = Math.cos(a) * .91, z = Math.sin(a) * .91; tube([[0, 5.31, 0], [x * .55, 5.37, z * .55], [x, 5.4, z]], .018, chandelierMetal); const cup = new THREE.Mesh(new THREE.CylinderGeometry(.045, .06, .11, 12), chandelierMetal); cup.position.set(x, 5.42, z); scene.add(cup); const bulb = new THREE.Mesh(new THREE.SphereGeometry(.085, 16, 12), chandelierBulb); bulb.position.set(x, 5.52, z); scene.add(bulb); chandelier.meshes.push(bulb); }
+// Sculpted wall sconces, warm stair nosing and a soft-shade floor lamp complete the lighting plan.
+for (const x of [-2.82, 2.82]) { const backplate = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .055, 24), chandelierMetal); backplate.position.set(x, 3.02, -5.48); backplate.rotation.x = Math.PI / 2; scene.add(backplate); const stem = new THREE.Mesh(new THREE.CylinderGeometry(.018, .025, .34, 12), chandelierMetal); stem.position.set(x, 3.02, -5.31); stem.rotation.x = Math.PI / 2; scene.add(stem); const shade = new THREE.Mesh(new THREE.ConeGeometry(.14, .24, 24, 1, true), mat('#f0dfc7', .24, .04, { emissive: '#ffbc78', emissiveIntensity: .75, side: THREE.DoubleSide })); shade.position.set(x, 3.14, -5.18); shade.rotation.x = Math.PI; scene.add(shade); sconces.meshes.push(shade); }
+for (let i = 0; i < 11; i++) { const x = -3.4 - i * .2, y = .16 + i * .25, z = -3.2 - Math.sin(i / 8) * 1.2; const stepGlow = rounded(.31, .025, .035, .01, mat('#ffe5bb', .2, .03, { emissive: '#ffb25e', emissiveIntensity: .78 }), x, y + .005, z + .59, 2); steps.meshes.push(stepGlow); }
+const lampX = 3.9, lampZ = 2.75; const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(.28, .33, .06, 24), chandelierMetal); lampBase.position.set(lampX, .05, lampZ); scene.add(lampBase); const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(.025, .035, 2.05, 12), chandelierMetal); lampStem.position.set(lampX, 1.08, lampZ); scene.add(lampStem); const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(.37, .24, .45, 32, 1, true), mat('#e8ddcb', .34, 0, { emissive: '#ffd18d', emissiveIntensity: .5, side: THREE.DoubleSide })); lampShade.position.set(lampX, 2.15, lampZ); scene.add(lampShade); floorLampCircuit.meshes.push(lampShade);
+
+
+// TV with an aluminium unibody frame, calibrated art display and a separate acoustic bar.
+const tvFrame = rounded(3.64, 2.1, .13, .09, charcoal, 0, 2.55, -5.49, 6); tvFrame.castShadow = true;
+const tvScreen = rounded(3.44, 1.9, .022, .055, mat('#12151c', .2), 0, 2.55, -5.405, 5); tvScreen.castShadow = false;
+const screenTexture = new THREE.TextureLoader().load('/assets/chokyboi-interior.png'); screenTexture.colorSpace = THREE.SRGBColorSpace; screenTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+const screenMaterial = new THREE.MeshBasicMaterial({ map: screenTexture, toneMapped: false }); const screen = new THREE.Mesh(new THREE.PlaneGeometry(3.36, 1.89), screenMaterial); screen.position.set(0, 2.55, -5.388); scene.add(screen); media.meshes.push(screen);
+box(3.45, .025, .045, brass, 0, 1.56, -5.365, false); rounded(2.25, .16, .13, .06, charcoal, 0, 1.19, -5.29, 5);
+for (let i = -13; i <= 13; i++) { const hole = new THREE.Mesh(new THREE.CircleGeometry(.012, 8), metal); hole.position.set(i * .075, 1.19, -5.218); scene.add(hole); }
+const led = new THREE.Mesh(new THREE.SphereGeometry(.018, 12, 8), new THREE.MeshBasicMaterial({ color: '#ff684e' })); led.position.set(1.61, 1.62, -5.34); scene.add(led);
+box(4.8, .32, .58, mat('#e4dfd4', .24, .08), 0, .38, -5.25);
+for (const x of [-2.35, 2.35]) { box(.55, .04, .28, brass, x, 1.08, -5.5, false); for (let y = 1.45; y < 5.25; y += .87) box(.56, .045, .33, walnut, x, y, -5.5); }
+
+// Contemporary lounge seating: sculpted rounded upholstery, soft piping, tailored seams, brass feet.
+function chair(cx: number, cz: number, angle: number, tone: THREE.Material, scale = 1): void {
+  const group = new THREE.Group(); group.position.set(cx, 0, cz); group.rotation.y = angle; group.scale.setScalar(scale); scene.add(group);
+  const seat = new THREE.Mesh(new RoundedBoxGeometry(1.12, .23, .96, 7, .17), tone); seat.position.set(0, .67, 0); seat.castShadow = true; seat.receiveShadow = true; group.add(seat);
+  const cushion = new THREE.Mesh(new RoundedBoxGeometry(.9, .16, .75, 7, .15), mat('#b9bec1', .96)); cushion.position.set(0, .81, -.035); cushion.castShadow = true; group.add(cushion);
+  const back = new THREE.Mesh(new RoundedBoxGeometry(1.04, .98, .24, 8, .22), tone); back.position.set(0, 1.18, -.43); back.rotation.x = -.12; back.castShadow = true; group.add(back);
+  const inner = new THREE.Mesh(new RoundedBoxGeometry(.84, .74, .025, 7, .17), mat('#747f89', .98)); inner.position.set(0, 1.2, -.295); inner.rotation.x = -.12; group.add(inner);
+  for (const s of [-1, 1]) { const arm = new THREE.Mesh(new RoundedBoxGeometry(.23, .45, .88, 6, .1), tone); arm.position.set(s * .46, .88, .02); arm.rotation.x = -.035; arm.castShadow = true; group.add(arm); for (const z of [-.3, .3]) { const metalLeg = new THREE.Mesh(new THREE.CylinderGeometry(.026, .04, .48, 12), metal); metalLeg.position.set(s * .37, .28, z); metalLeg.rotation.z = s * -.12; metalLeg.castShadow = true; group.add(metalLeg); } }
+  const pipingMaterial = new THREE.MeshBasicMaterial({ color: '#d3b386' });
+  const seam = new THREE.Mesh(new THREE.TorusGeometry(.17, .009, 6, 24), pipingMaterial); seam.scale.set(1.5, 1.2, 1); seam.position.set(0, .81, .36); group.add(seam);
+  for (const [x, z, r] of [[-.34, .33, -.18], [.34, .33, .18], [-.34, -.33, .18], [.34, -.33, -.18]] as [number, number, number][]) { const f = new THREE.Mesh(new THREE.CylinderGeometry(.035, .05, .4, 16), metal); f.position.set(x, .27, z); f.rotation.z = r; f.castShadow = true; group.add(f); const tip = new THREE.Mesh(new THREE.CylinderGeometry(.052, .048, .05, 14), brass); tip.position.set(x, .075, z); group.add(tip); }
+}
+chair(-5.2, -.1, Math.PI / 2, fabric, .92); chair(-4.85, 2.35, Math.PI / 2, fabricLight, .88); chair(4.7, 2, -Math.PI / 2, fabric, .95);
+// Long low sofa with independently sculpted back and seat cushions.
+rounded(4.65, .43, 1.13, .14, fabric, .2, .39, 3.2, 6); rounded(4.62, .62, .29, .13, fabric, .2, .83, 3.73, 6); rounded(1.18, .44, 1.95, .14, fabric, 2.9, .4, 1.65, 6);
+for (const x of [-1.45, -.36, .73, 1.82]) rounded(.99, .19, .83, .12, fabricLight, x, .72, 3.17, 5);
+rounded(.76, .52, .18, .12, mat('#c4a685'), -1.35, .94, 3.44, 5).rotation.z = .16; rounded(.76, .52, .18, .12, mat('#a7b0b4'), .04, .94, 3.44, 5).rotation.z = -.16;
+rounded(2.16, .17, 1.3, .065, mat('#ded9d0', .25, .08), .1, .58, .65, 5); for (const x of [-.7, .9]) { const support = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, .37, 12), brass); support.position.set(x, .34, .65); scene.add(support); }
+
+// Dining nook and modern ring pendant.
+box(1.85, .12, 2.6, mat('#dedbd4', .24), -5, .94, 2); const tableBase = new THREE.Mesh(new THREE.CylinderGeometry(.34, .47, .82, 32), charcoal); tableBase.position.set(-5, .47, 2); scene.add(tableBase);
+const pendantRing = new THREE.Mesh(new THREE.TorusGeometry(.45, .045, 12, 64), mat('#fff0d8', .2, .1, { emissive: '#e4a657', emissiveIntensity: .4 })); pendantRing.position.set(-5, 2.92, 2); pendantRing.rotation.x = Math.PI / 2; scene.add(pendantRing); circuitMap.get('Pendant')?.meshes.push(pendantRing); tube([[-5, 6.1, 2], [-5, 3.55, 2]], .012, charcoal);
+for (const x of [-6.18, -3.82]) chair(x, 2, x < -5 ? -Math.PI / 2 : Math.PI / 2, fabricLight, .62);
+
+// A few quiet props give the room believable scale without fighting the portfolio controls.
+for (const [x, z] of [[-3, -4.8], [3, -4.8], [-3.1, 3.4]] as [number, number][]) { const pot = new THREE.Mesh(new THREE.CylinderGeometry(.17, .2, .42, 20), charcoal); pot.position.set(x, .21, z); scene.add(pot); for (let i = 0; i < 11; i++) { const leaf = new THREE.Mesh(new THREE.SphereGeometry(.11, 10, 8), mat('#537a59', .92)); leaf.position.set(x + Math.sin(i * 2.2) * .17, .54 + (i % 3) * .09, z + Math.cos(i * 2.2) * .17); leaf.scale.y = 2.1; scene.add(leaf); } }
+
+// Hidden colour-coded cable routes reveal the kind of work behind a finished room.
+const wiring = new THREE.Group(); wiring.visible = false; scene.add(wiring); const pulses: { mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3; offset: number }[] = [];
+for (const [color, points] of [[0xffae6d, [[7.75, 2.6, 0], [7.75, 6.1, 0], [0, 6.1, 0], [0, 4.7, 0]]], [0x73b8ff, [[7.75, 2.5, 0], [7.75, 6, -5.6], [-5, 6, -5.6], [-5, 3, -3]]], [0x72d79b, [[7.75, 1, 0], [7.75, .15, -5.7], [0, .15, -5.7], [0, 2, -5.2]]]] as [number, [number, number, number][]][]) { const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z))); const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 100, .025, 6), new THREE.MeshBasicMaterial({ color, depthTest: false })); wiring.add(cable); for (let i = 0; i < 4; i++) { const bead = new THREE.Mesh(new THREE.SphereGeometry(.065, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff8e9' })); wiring.add(bead); pulses.push({ mesh: bead, curve, offset: i / 4 }); } }
+
+const cameraTarget = { position: new THREE.Vector3(...views.overview.position) };
+const lookTarget = { position: new THREE.Vector3(...views.overview.target) };
+const orbit = { yaw: 0, pitch: 0 };
+const roomMood = { nightMix: 0 };
+let currentPosition = new THREE.Vector3(...views.overview.position), currentLook = new THREE.Vector3(...views.overview.target), dragging: { x: number; y: number } | null = null;
+
+function updateRoomAtmosphere(): void {
+  currentSkyColor.copy(daySkyColor).lerp(nightSkyColor, roomMood.nightMix);
+  if (scene.background instanceof THREE.Color) scene.background.copy(currentSkyColor);
+  if (scene.fog) scene.fog.color.copy(currentSkyColor);
+  const activity = 1 - roomMood.nightMix;
+  ambientLight.intensity = THREE.MathUtils.lerp(.14, .58, activity);
+  keyLight.intensity = THREE.MathUtils.lerp(.055, .24, activity);
+  moonLight.intensity = THREE.MathUtils.lerp(.31, .1, activity);
+  renderer.toneMappingExposure = THREE.MathUtils.lerp(.7, .96, activity);
+  dayWindowMaterial.opacity = 1 - roomMood.nightMix;
+  nightWindowMaterial.opacity = roomMood.nightMix;
+}
+function syncRoomAtmosphere(): void {
+  const active = [...circuitMap.values()].filter((item) => item.on).length;
+  const target = 1 - active / circuitMap.size;
+  gsap.killTweensOf(roomMood, 'nightMix');
+  gsap.to(roomMood, { nightMix: target, duration: reducedMotion ? 0 : 1.25, ease: 'sine.inOut', onUpdate: updateRoomAtmosphere });
+}
+function focusScene(markup: string, position: [number, number, number], target: [number, number, number], duration = 1.25): void {
+  const previousElements = content!.querySelectorAll('*');
+  gsap.killTweensOf(content); gsap.killTweensOf(previousElements);
+  gsap.killTweensOf(cameraTarget.position); gsap.killTweensOf(lookTarget.position); gsap.killTweensOf(orbit);
+  content!.innerHTML = markup;
+  const details = content!.querySelectorAll<HTMLElement>('.content-eyebrow, h1, .content-copy, .content-actions');
+  const time = reducedMotion ? 0 : duration;
+  const timeline = gsap.timeline({ defaults: { ease: 'power3.inOut', overwrite: 'auto' } });
+  timeline.to(cameraTarget.position, { x: position[0], y: position[1], z: position[2], duration: time }, 0);
+  timeline.to(lookTarget.position, { x: target[0], y: target[1], z: target[2], duration: time }, 0);
+  timeline.to(orbit, { yaw: 0, pitch: 0, duration: time * .82 }, 0);
+  timeline.fromTo(content, { autoAlpha: 0, y: 17, scale: .965, filter: 'blur(6px)' }, { autoAlpha: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: reducedMotion ? 0 : .52, ease: 'power3.out', clearProps: 'filter' }, 0);
+  timeline.fromTo(details, { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: reducedMotion ? 0 : .38, stagger: reducedMotion ? 0 : .045, ease: 'power3.out', clearProps: 'transform,opacity,visibility' }, .04);
+}
+function renderContent(key: ViewKey): void {
+  const item = views[key];
+  const markup = `<p class="content-eyebrow">${item.eyebrow}</p><h1>${item.title.replace('\n', '<br>')}</h1><p class="content-copy">${item.copy}</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Ask Chokyboi about this <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> QUICK RESPONSE</span></div>`;
+  focusScene(markup, item.position, item.target);
+}
+const lightingProfiles: Record<string, { position: [number, number, number]; target: [number, number, number]; title: string; eyebrow: string; copy: string }> = {
+  Cove: { position: [-1.7, 4.1, 3.6], target: [-1.8, 6.05, -2.2], title: 'A soft glow, tucked away.', eyebrow: 'CONCEALED COVE LIGHTING', copy: 'Chokyboi can plan the strip placement, wire the circuit and fit a clean cove finish suited to your ceiling.' },
+  'Wall accents': { position: [1.4, 3.1, -2.4], target: [2.35, 3.1, -5.3], title: 'Make the feature wall sing.', eyebrow: 'WALL ACCENT LIGHTING', copy: 'Add focused light to a feature wall, with fixture placement and wiring planned around the room.' },
+  Pendant: { position: [-2.5, 2.55, 4.4], target: [-5, 2.9, 2], title: 'Bring the table into focus.', eyebrow: 'DINING PENDANT', copy: 'Chokyboi can install a pendant and place its switch where it makes sense for the dining area.' },
+  'Media wall': { position: [0, 2.55, -2.65], target: [0, 2.55, -5.4], title: 'Light that frames the screen.', eyebrow: 'MEDIA WALL LIGHTING', copy: 'Plan a soft media-wall glow alongside the concealed TV, power and connection points.' },
+  Chandelier: { position: [0, 3.75, 5.3], target: [0, 5.22, 0], title: 'A centrepiece, installed right.', eyebrow: 'CRYSTAL CHANDELIER', copy: 'Ask Chokyboi about secure mounting, suitable wiring and a separate switch for a chandelier.' },
+  Sconces: { position: [0, 3.15, -2.15], target: [2.8, 3.12, -5.2], title: 'Warmth at eye level.', eyebrow: 'WALL SCONCES', copy: 'Add wall-mounted lighting with tidy wiring and placement that complements the rest of the room.' },
+  'Step lights': { position: [-1.1, 2.5, .7], target: [-3.7, 1.3, -2.1], title: 'A clear path after dark.', eyebrow: 'STAIR & STEP LIGHTS', copy: 'Low-level step lighting makes the staircase easier to see. Chokyboi can plan and wire a dedicated circuit.' },
+  'Floor lamp': { position: [1.4, 2.55, 5], target: [3.9, 2.25, 2.75], title: 'Add a layer of light.', eyebrow: 'LOUNGE LIGHTING', copy: 'Layer the room with a focused lounge light, then balance it with the ceiling and feature circuits.' },
+};
+const circuitButtons = new Map<Circuit, HTMLButtonElement>();
+function animateCircuit(circuit: Circuit): void {
+  const active = circuit.on;
+  circuit.lights.forEach((light, index) => { gsap.killTweensOf(light, 'intensity'); gsap.to(light, { intensity: active ? circuit.intensity : 0, duration: reducedMotion ? 0 : .5, delay: reducedMotion ? 0 : index * .035, ease: active ? 'sine.out' : 'sine.inOut' }); });
+  circuit.meshes.forEach((mesh) => {
+    const material = mesh.material;
+    if (material instanceof THREE.MeshStandardMaterial) { gsap.killTweensOf(material, 'emissiveIntensity'); gsap.to(material, { emissiveIntensity: active ? .55 : 0, duration: reducedMotion ? 0 : .46, ease: 'sine.inOut' }); }
+    else if (material instanceof THREE.MeshBasicMaterial) { gsap.killTweensOf(material.color); gsap.to(material.color, { r: active ? 1 : .025, g: active ? 1 : .03, b: active ? 1 : .045, duration: reducedMotion ? 0 : .44, ease: 'sine.inOut' }); }
+  });
+}
+function focusCircuit(circuit: Circuit): void {
+  const profile = lightingProfiles[circuit.name]; if (!profile) return;
+  const markup = `<p class="content-eyebrow">${profile.eyebrow} <span class="live-state ${circuit.on ? 'is-on' : ''}">${circuit.on ? 'ON' : 'OFF'}</span></p><h1>${profile.title}</h1><p class="content-copy">${profile.copy}</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Ask Chokyboi about this <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> CIRCUIT ${circuit.on ? 'ACTIVE' : 'OFF'}</span></div>`;
+  focusScene(markup, profile.position, profile.target, 1.45);
+  document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.classList.remove('is-active'));
+}
+function updateCircuitButton(circuit: Circuit): void {
+  const button = circuitButtons.get(circuit); if (!button) return;
+  button.classList.toggle('is-on', circuit.on); button.setAttribute('aria-pressed', String(circuit.on));
+  button.setAttribute('aria-label', `Turn ${circuit.name} lighting ${circuit.on ? 'off' : 'on'}`);
+  gsap.fromTo(button, { scale: .965, y: 1 }, { scale: 1, y: 0, duration: reducedMotion ? 0 : .38, ease: 'back.out(1.7)', overwrite: 'auto' });
+}
+function setCircuitState(circuit: Circuit, on: boolean, focus = true): void {
+  circuit.on = on; animateCircuit(circuit); updateCircuitButton(circuit); syncRoomAtmosphere();
+  const allOff = [...circuitMap.values()].every((item) => !item.on); allOffButton?.classList.toggle('is-active', allOff); allOffButton?.setAttribute('aria-pressed', String(allOff));
+  if (focus) focusCircuit(circuit);
+}
+function showNightOverview(): void {
+  const markup = `<p class="content-eyebrow">NIGHT SCENE <span class="live-state">ALL CIRCUITS OFF</span></p><h1>City light takes over.</h1><p class="content-copy">With every circuit off, the room drops to its night ambience. Switch on a single fixture to see its light stay close to the fitting.</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Plan your lighting <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> ROOM AT NIGHT</span></div>`;
+  focusScene(markup, views.overview.position, views.overview.target, 1.5);
+}
+function selectView(key: ViewKey): void { renderContent(key); document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.classList.toggle('is-active', button.dataset.view === key)); }
+renderContent('overview');
+const hotspotDefinitions: { label: string; view: ViewKey; point: THREE.Vector3 }[] = [
+  { label: 'FEATURE LIGHTING', view: 'installations', point: new THREE.Vector3(-2.2, 4.9, -5.46) },
+  { label: 'CRYSTAL CHANDELIER', view: 'lighting', point: new THREE.Vector3(0, 5.82, 0) },
+  { label: 'TV & MEDIA', view: 'installations', point: new THREE.Vector3(0, 2.55, -5.34) },
+  { label: 'DISTRIBUTION BOARD', view: 'repairs', point: new THREE.Vector3(7.66, 1.85, 0) },
+  { label: 'BACKUP POWER', view: 'solar', point: new THREE.Vector3(7.62, 1.6, -2.1) },
+  { label: 'DINING LIGHT', view: 'installations', point: new THREE.Vector3(-5, 2.92, 2) },
+  { label: 'HOUSE WIRING', view: 'wiring', point: new THREE.Vector3(5.72, 4.2, -1.3) },
+];
+const hotspots = hotspotDefinitions.map((item) => { const button = document.createElement('button'); button.type = 'button'; button.className = 'hotspot'; button.dataset.view = item.view; button.textContent = item.label; button.addEventListener('click', (event) => { event.stopPropagation(); selectView(item.view); }); hotspotsRoot!.append(button); return { ...item, button }; });
+document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.addEventListener('click', () => { selectView(button.dataset.view as ViewKey); }));
+function makeSwitches(root: HTMLDivElement): void {
+  for (const circuit of circuitMap.values()) {
+    const button = document.createElement('button'); button.className = 'light-switch is-on'; button.dataset.circuit = circuit.name; button.type = 'button'; button.setAttribute('aria-pressed', 'true'); button.setAttribute('aria-label', `Turn ${circuit.name} lighting off`);
+    button.innerHTML = `<span class="switch-icon" aria-hidden="true">✳</span><span class="switch-name">${circuit.name}</span><span class="toggle" aria-hidden="true"><i></i></span>`;
+    button.addEventListener('click', () => setCircuitState(circuit, !circuit.on)); root.append(button); circuitButtons.set(circuit, button);
+  }
+  const wireButton = document.createElement('button'); wireButton.className = 'light-switch wiring-switch'; wireButton.type = 'button'; wireButton.setAttribute('aria-pressed', 'false'); wireButton.innerHTML = '<span class="switch-icon" aria-hidden="true">ϟ</span><span class="switch-name">Show wiring</span><span class="wire-status">OFF</span>';
+  wireButton.addEventListener('click', () => { wiring.visible = !wiring.visible; wireButton.classList.toggle('is-on', wiring.visible); wireButton.setAttribute('aria-pressed', String(wiring.visible)); const status = wireButton.querySelector('.wire-status'); if (status) status.textContent = wiring.visible ? 'ON' : 'OFF'; }); root.append(wireButton);
+}
+makeSwitches(switchRoot);
+const allOffButton = document.querySelector<HTMLButtonElement>('#all-off');
+allOffButton?.addEventListener('click', () => { for (const circuit of circuitMap.values()) { circuit.on = false; animateCircuit(circuit); updateCircuitButton(circuit); } allOffButton.classList.add('is-active'); allOffButton.setAttribute('aria-pressed', 'true'); gsap.fromTo(allOffButton, { scale: .96, y: 1 }, { scale: 1, y: 0, duration: reducedMotion ? 0 : .38, ease: 'back.out(1.7)', overwrite: 'auto' }); syncRoomAtmosphere(); showNightOverview(); });
+syncRoomAtmosphere();
+
+renderer.domElement.addEventListener('pointerdown', (event) => { dragging = { x: event.clientX, y: event.clientY }; renderer.domElement.setPointerCapture(event.pointerId); });
+renderer.domElement.addEventListener('pointerup', () => { dragging = null; }); renderer.domElement.addEventListener('pointercancel', () => { dragging = null; });
+renderer.domElement.addEventListener('pointermove', (event) => { if (!dragging) return; orbit.yaw += (event.clientX - dragging.x) * .004; orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + (event.clientY - dragging.y) * .003, -.42, .48); dragging = { x: event.clientX, y: event.clientY }; });
+function resize(): void { const w = host!.clientWidth; const h = host!.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 700 ? 67 : 51; camera.updateProjectionMatrix(); }
+const observer = new ResizeObserver(resize); observer.observe(host); resize();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => { currentPosition.copy(cameraTarget.position); currentLook.copy(lookTarget.position); camera.position.copy(currentPosition); camera.lookAt(currentLook); camera.rotateY(orbit.yaw); camera.rotateX(orbit.pitch); if (!reducedMotion) { const time = clock.getElapsedTime(); pulses.forEach(({ mesh, curve, offset }) => mesh.position.copy(curve.getPointAt((time / 5 + offset) % 1))); } for (const spot of hotspots) { const projected = spot.point.clone().project(camera); const visible = projected.z > -1 && projected.z < 1 && Math.abs(projected.x) < 1.18 && Math.abs(projected.y) < 1.14; spot.button.style.display = visible ? 'flex' : 'none'; spot.button.style.left = `${(projected.x * .5 + .5) * host!.clientWidth}px`; spot.button.style.top = `${(-projected.y * .5 + .5) * host!.clientHeight}px`; } renderer.render(scene, camera); });
+window.addEventListener('beforeunload', () => { observer.disconnect(); renderer.dispose(); screenTexture.dispose(); });
