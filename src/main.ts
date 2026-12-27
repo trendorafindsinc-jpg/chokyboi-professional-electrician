@@ -344,12 +344,105 @@ function makeSwitches(root: HTMLDivElement): void {
   for (const circuit of circuitMap.values()) {
     const button = document.createElement('button'); button.className = 'light-switch is-on'; button.dataset.circuit = circuit.name; button.type = 'button'; button.setAttribute('aria-pressed', 'true'); button.setAttribute('aria-label', `Turn ${circuit.name} lighting off`);
     button.innerHTML = `<span class="switch-icon" aria-hidden="true">✳</span><span class="switch-name">${circuit.name}</span><span class="toggle" aria-hidden="true"><i></i></span>`;
-    button.addEventListener('click', () => setCircuitState(circuit, !circuit.on)); root.append(button); circuitButtons.set(circuit, button);
+    button.addEventListener('click', () => requestSwitchControl(circuit)); root.append(button); circuitButtons.set(circuit, button);
   }
   const wireButton = document.createElement('button'); wireButton.className = 'light-switch wiring-switch'; wireButton.type = 'button'; wireButton.setAttribute('aria-pressed', 'false'); wireButton.innerHTML = '<span class="switch-icon" aria-hidden="true">ϟ</span><span class="switch-name">Show wiring</span><span class="wire-status">OFF</span>';
   wireButton.addEventListener('click', () => { wiring.visible = !wiring.visible; wireButton.classList.toggle('is-on', wiring.visible); wireButton.setAttribute('aria-pressed', String(wiring.visible)); const status = wireButton.querySelector('.wire-status'); if (status) status.textContent = wiring.visible ? 'ON' : 'OFF'; }); root.append(wireButton);
 }
+
 makeSwitches(switchRoot);
+
+// Compact, intent-first controls: the house remains the primary canvas.
+const switchAssist = document.createElement('aside');
+switchAssist.id = 'switch-assist';
+switchAssist.className = 'switch-assist';
+switchAssist.setAttribute('aria-live', 'polite');
+switchAssist.innerHTML = '<button class="assist-close" type="button" aria-label="Close switch guidance">×</button><p class="assist-kicker">SELECTED CONTROL</p><h2 class="assist-title">Bedroom light</h2><p class="assist-copy">This switch controls the selected light. Confirm before changing its state.</p><div class="assist-actions"><button class="assist-confirm" type="button">Turn on</button><button class="assist-cancel" type="button">Not now</button></div>';
+host.append(switchAssist);
+let pendingCircuit: Circuit | null = null;
+function requestSwitchControl(item: Circuit): void {
+  pendingCircuit = item;
+  focusCircuit(item);
+  switchAssist.classList.add('is-visible');
+  switchAssist.querySelector<HTMLElement>('.assist-title')!.textContent = item.name + ' switch';
+  switchAssist.querySelector<HTMLElement>('.assist-copy')!.textContent = item.on
+    ? 'This light is currently on. Would you like to switch it off?'
+    : 'This light is currently off. Would you like to switch it on?';
+  switchAssist.querySelector<HTMLButtonElement>('.assist-confirm')!.textContent = item.on ? 'Turn off' : 'Turn on';
+}
+switchAssist.querySelector('.assist-close')?.addEventListener('click', () => { switchAssist.classList.remove('is-visible'); pendingCircuit = null; });
+switchAssist.querySelector('.assist-cancel')?.addEventListener('click', () => { switchAssist.classList.remove('is-visible'); pendingCircuit = null; });
+switchAssist.querySelector('.assist-confirm')?.addEventListener('click', () => {
+  if (!pendingCircuit) return;
+  const selected = pendingCircuit;
+  setCircuitState(selected, !selected.on);
+  switchAssist.querySelector<HTMLElement>('.assist-copy')!.textContent = selected.name + ' is now ' + (selected.on ? 'on.' : 'off.');
+  switchAssist.querySelector<HTMLButtonElement>('.assist-confirm')!.textContent = 'Change again';
+  pendingCircuit = selected;
+});
+
+// A draggable glowing orb opens a radial switch menu.
+const orb = document.createElement('div');
+orb.className = 'switch-orb-wrap';
+orb.innerHTML = '<div class="switch-orb-menu" aria-label="Lighting switches"></div><button class="switch-orb" type="button" aria-label="Open lighting switches" aria-expanded="false"><span class="orb-core"></span><span class="orb-ring"></span><span class="orb-hint">SWITCHES</span></button>';
+host.append(orb);
+const orbButton = orb.querySelector<HTMLButtonElement>('.switch-orb')!;
+const orbMenu = orb.querySelector<HTMLDivElement>('.switch-orb-menu')!;
+const radialItems: HTMLButtonElement[] = [];
+[...circuitMap.values()].forEach((item, index) => {
+  const dot = document.createElement('button');
+  dot.type = 'button'; dot.className = 'orb-dot'; dot.style.setProperty('--dot-index', String(index));
+  dot.innerHTML = '<span class="orb-dot-core"></span><span class="orb-dot-label"></span>';
+  dot.querySelector<HTMLElement>('.orb-dot-label')!.textContent = item.name + ' switch';
+  dot.setAttribute('aria-label', item.name + ' switch');
+  dot.addEventListener('click', (event) => { event.stopPropagation(); requestSwitchControl(item); orb.classList.remove('is-expanded'); orbButton.setAttribute('aria-expanded','false'); });
+  orbMenu.append(dot); radialItems.push(dot);
+});
+const wireDot = document.createElement('button');
+wireDot.type='button'; wireDot.className='orb-dot orb-wire-dot';
+wireDot.innerHTML='<span class="orb-dot-core">ϟ</span><span class="orb-dot-label">Show wiring</span>';
+wireDot.addEventListener('click', () => { wiring.visible = !wiring.visible; wireDot.classList.toggle('is-on', wiring.visible); });
+orbMenu.append(wireDot);
+orbButton.addEventListener('click', () => {
+  const expanded = orb.classList.toggle('is-expanded');
+  orbButton.setAttribute('aria-expanded', String(expanded));
+  orbButton.setAttribute('aria-label', expanded ? 'Collapse lighting switches' : 'Open lighting switches');
+});
+let orbDrag: {x:number;y:number;left:number;top:number}|null=null;
+orbButton.addEventListener('pointerdown', (event) => {
+  const rect=orb.getBoundingClientRect();
+  orbDrag={x:event.clientX,y:event.clientY,left:rect.left,top:rect.top};
+  orbButton.setPointerCapture(event.pointerId);
+});
+orbButton.addEventListener('pointermove', (event) => {
+  if(!orbDrag) return;
+  const dx=event.clientX-orbDrag.x, dy=event.clientY-orbDrag.y;
+  if(Math.abs(dx)+Math.abs(dy)>5) orb.classList.add('is-dragging');
+  if(orb.classList.contains('is-dragging')){
+    const left=Math.max(8,Math.min(window.innerWidth-orb.offsetWidth-8,orbDrag.left+dx));
+    const top=Math.max(8,Math.min(window.innerHeight-orb.offsetHeight-8,orbDrag.top+dy));
+    orb.style.left=left+'px'; orb.style.top=top+'px'; orb.style.right='auto'; orb.style.bottom='auto';
+  }
+});
+orbButton.addEventListener('pointerup',()=>{orbDrag=null; window.setTimeout(()=>orb.classList.remove('is-dragging'),80);});
+orbButton.addEventListener('pointercancel',()=>{orbDrag=null; orb.classList.remove('is-dragging');});
+
+// Room navigation is tucked behind one small sidebar handle.
+const roomSidebarToggle=document.createElement('button');
+roomSidebarToggle.className='room-sidebar-toggle'; roomSidebarToggle.type='button';
+roomSidebarToggle.setAttribute('aria-expanded','false'); roomSidebarToggle.innerHTML='<span>⌂</span><small>ROOMS</small>';
+host.append(roomSidebarToggle);
+const roomDock=document.querySelector<HTMLElement>('.room-dock');
+roomSidebarToggle.addEventListener('click',()=>{
+  const open=roomDock?.classList.toggle('is-open') ?? false;
+  roomSidebarToggle.classList.toggle('is-open',open);
+  roomSidebarToggle.setAttribute('aria-expanded',String(open));
+});
+roomDock?.querySelectorAll<HTMLButtonElement>('[data-room]').forEach(button=>button.addEventListener('click',()=>{
+  roomDock.classList.remove('is-open'); roomSidebarToggle.classList.remove('is-open');
+  roomSidebarToggle.setAttribute('aria-expanded','false');
+}));
+
 const allOffButton = document.querySelector<HTMLButtonElement>('#all-off');
 allOffButton?.addEventListener('click', () => { for (const circuit of circuitMap.values()) { circuit.on = false; animateCircuit(circuit); updateCircuitButton(circuit); } allOffButton.classList.add('is-active'); allOffButton.setAttribute('aria-pressed', 'true'); gsap.fromTo(allOffButton, { scale: .96, y: 1 }, { scale: 1, y: 0, duration: reducedMotion ? 0 : .38, ease: 'back.out(1.7)', overwrite: 'auto' }); syncRoomAtmosphere(); showNightOverview(); });
 syncRoomAtmosphere();
@@ -368,7 +461,7 @@ renderer.domElement.addEventListener('pointerup', (event) => {
     const hit = switchRaycaster.intersectObjects(interactiveSwitches, true)[0];
     const name = hit?.object.userData.circuitName as string | undefined;
     const target = name ? circuitMap.get(name) : undefined;
-    if (target) setCircuitState(target, !target.on);
+    if (target) requestSwitchControl(target);
   }
   dragging = null;
 });
