@@ -177,6 +177,8 @@ const wiring = new THREE.Group(); wiring.visible = false; scene.add(wiring); con
 for (const [color, points] of [[0xffae6d, [[7.75, 2.6, 0], [7.75, 6.1, 0], [0, 6.1, 0], [0, 4.7, 0]]], [0x73b8ff, [[7.75, 2.5, 0], [7.75, 6, -5.6], [-5, 6, -5.6], [-5, 3, -3]]], [0x72d79b, [[7.75, 1, 0], [7.75, .15, -5.7], [0, .15, -5.7], [0, 2, -5.2]]]] as [number, [number, number, number][]][]) { const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z))); const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 100, .025, 6), new THREE.MeshBasicMaterial({ color, depthTest: false })); wiring.add(cable); for (let i = 0; i < 4; i++) { const bead = new THREE.Mesh(new THREE.SphereGeometry(.065, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff8e9' })); wiring.add(bead); pulses.push({ mesh: bead, curve, offset: i / 4 }); } }
 
 
+// Keep the furnished lounge visible behind the transparent exterior glazing.
+const livingRoomObjects = [...scene.children];
 // Additional rooms are modelled from original Three.js geometry and materials.
 // No downloaded room meshes or converted stock artefacts are used.
 const roomWall = mat('#d9d4cb', .82), roomFloor = mat('#b7b4ae', .55), roomTrim = mat('#b68b5b', .34, .55);
@@ -302,6 +304,7 @@ for(const x of [15,18,21]) { const light=new THREE.Mesh(new THREE.CylinderGeomet
 // Exterior arrival view: the complete home is the first thing visitors see.
 const interiorObjects = [...scene.children];
 interiorObjects.forEach((object) => { object.visible = false; });
+livingRoomObjects.forEach((object) => { object.visible = true; });
 const exterior = new THREE.Group();
 exterior.name = 'Chokyboi exterior house';
 scene.add(exterior);
