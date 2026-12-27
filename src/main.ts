@@ -172,12 +172,8 @@ for (const x of [-6.18, -3.82]) chair(x, 2, x < -5 ? -Math.PI / 2 : Math.PI / 2,
 // A few quiet props give the room believable scale without fighting the portfolio controls.
 for (const [x, z] of [[-3, -4.8], [3, -4.8], [-3.1, 3.4]] as [number, number][]) { const pot = new THREE.Mesh(new THREE.CylinderGeometry(.17, .2, .42, 20), charcoal); pot.position.set(x, .21, z); scene.add(pot); for (let i = 0; i < 11; i++) { const leaf = new THREE.Mesh(new THREE.SphereGeometry(.11, 10, 8), mat('#537a59', .92)); leaf.position.set(x + Math.sin(i * 2.2) * .17, .54 + (i % 3) * .09, z + Math.cos(i * 2.2) * .17); leaf.scale.y = 2.1; scene.add(leaf); } }
 
-// Hidden colour-coded cable routes reveal the kind of work behind a finished room.
-const wiring = new THREE.Group(); wiring.visible = false; scene.add(wiring); const pulses: { mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3; offset: number }[] = [];
-for (const [color, points] of [[0xffae6d, [[7.75, 2.6, 0], [7.75, 6.1, 0], [0, 6.1, 0], [0, 4.7, 0]]], [0x73b8ff, [[7.75, 2.5, 0], [7.75, 6, -5.6], [-5, 6, -5.6], [-5, 3, -3]]], [0x72d79b, [[7.75, 1, 0], [7.75, .15, -5.7], [0, .15, -5.7], [0, 2, -5.2]]]] as [number, [number, number, number][]][]) { const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z))); const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 100, .025, 6), new THREE.MeshBasicMaterial({ color, depthTest: false })); wiring.add(cable); for (let i = 0; i < 4; i++) { const bead = new THREE.Mesh(new THREE.SphereGeometry(.065, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff8e9' })); wiring.add(bead); pulses.push({ mesh: bead, curve, offset: i / 4 }); } }
+// Wiring overlay removed: the showcase focuses on finished installations and room lighting.
 
-
-// Keep the furnished lounge visible behind the transparent exterior glazing.
 const livingRoomObjects = [...scene.children];
 // Additional rooms are modelled from original Three.js geometry and materials.
 // No downloaded room meshes or converted stock artefacts are used.
@@ -350,6 +346,38 @@ extBox(5.1,.08,1.8,architecturalGlass,0,4.25,7.77,false);
 for(let i=0;i<4;i++)extBox(3.1,.12,.7,exteriorStone,0,.42+i*.13,8.1+i*.65,false);
 extBox(28,.18,25,exteriorMat('#687c63',.95),0,-.18,0);extBox(3.5,.12,12,exteriorStone,0,.02,14.3);
 for(const x of [-11,-9,9,11]){extBox(.28,2.1,.28,exteriorMat('#624a37'),x,1,2);extSphere(1.45,exteriorMat('#526d57',.9),x,2.45,2);extSphere(1.1,exteriorMat('#67816a',.9),x+.45,3,2.15);}
+
+ // Architectural detailing and believable exterior objects: paving, planting, furniture and lighting.
+ const exteriorConcrete=exteriorMat('#b7b7ae',.78), pavingDark=exteriorMat('#555f60',.52), planterMat=exteriorMat('#333d40',.34,.28), leafDark=exteriorMat('#354f42',.92), leafLight=exteriorMat('#718b69',.9), outdoorWood=exteriorMat('#77553d',.48), outdoorFabric=exteriorMat('#d6d0c3',.82), waterMat=new THREE.MeshPhysicalMaterial({color:'#789da5',roughness:.12,metalness:.22,transparent:true,opacity:.72,clearcoat:1,clearcoatRoughness:.08});
+ function extCylinder(radiusTop:number,radiusBottom:number,height:number,material:THREE.Material,x:number,y:number,z:number):THREE.Mesh { const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radiusTop,radiusBottom,height,24),material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;exterior.add(mesh);return mesh; }
+ function extSphereDetail(radius:number,material:THREE.Material,x:number,y:number,z:number):THREE.Mesh { const mesh=new THREE.Mesh(new THREE.SphereGeometry(radius,20,16),material);mesh.position.set(x,y,z);mesh.scale.y=.7;exterior.add(mesh);return mesh; }
+ // Stone arrival court with visible paving joints and a darker driveway apron.
+ extBox(11,.12,9,exteriorConcrete,0,-.045,13.3,false);
+ for(let x=-4.5;x<=4.5;x+=1.5)extBox(.025,.012,8.6,pavingDark,x,.022,13.3,false);
+ for(let z=9.2;z<=17.2;z+=1.5)extBox(10.8,.012,.025,pavingDark,0,.023,z,false);
+ extBox(6.4,.09,7.5,pavingDark,0,-.035,19.8,false);
+ for(let x=-3;x<=3;x+=1.5)extBox(.025,.012,7.3,exteriorStone,x,.012,19.8,false);
+ // Raised planters with layered tropical planting frame the glass facade.
+ for(const x of [-8.2,8.2]){extBox(2.4,.72,7.8,planterMat,x,.32,8.5,false);for(let i=0;i<8;i++){const px=x+(i%2?-.48:.48),pz=5.3+i*.88;extCylinder(.08,.11,.85,exteriorMat('#52634b',.9),px,.78,pz);extSphereDetail(.57,leafDark,px,.98,pz);extSphereDetail(.42,leafLight,px+.18,1.28,pz-.12);}}
+ // Vertical champagne fins add depth and rhythm to the double-height curtain wall.
+ for(const x of [-7.7,-6.9,6.9,7.7])extBox(.055,8.1,.24,brass,x,4.55,6.82,false);
+ for(const z of [-4.8,-2.4,0,2.4,4.8])extBox(.06,5.65,.16,darkTrim,8.34,3.25,z,false);
+ // Terrace lounge: low sofa, cushions, side tables and outdoor chairs.
+ extBox(5.4,.38,1.15,outdoorWood,-4.1,.38,9.6,false);
+ for(const x of [-6.35,-4.1,-1.85])extBox(.12,.9,.12,outdoorWood,x,.18,9.6,false);
+ extBox(5.05,.28,1.02,outdoorFabric,-4.1,.72,9.6,false);
+ for(const x of [-5.8,-4.1,-2.4])extBox(1.35,.25,.88,outdoorFabric,x,1.02,9.25,false);
+ for(const x of [2.2,5.2]){extCylinder(.48,.48,.12,outdoorWood,x,.62,10.1);extCylinder(.055,.055,.58,darkTrim,x,.31,10.1);extBox(1.05,.16,.85,outdoorFabric,x,.92,11.2,false);extBox(.12,.8,.12,outdoorWood,x-.42,.48,11.2,false);extBox(.12,.8,.12,outdoorWood,x+.42,.48,11.2,false);}
+ // Reflecting pool and a clean stepping-stone approach.
+ extBox(8,.18,3.2,darkTrim,0,-.04,22.1,false);extBox(7.72,.08,2.92,waterMat,0,.075,22.1,false);
+ for(let i=0;i<5;i++)extBox(1.25,.1,.85,exteriorConcrete,0,.045,16.7+i*.95,false);
+ // Low bollards and warm wall washers establish a finished evening arrival.
+ for(const x of [-5.8,-3.9,3.9,5.8]){extCylinder(.09,.12,.85,darkTrim,x,.43,16.2);extCylinder(.105,.105,.06,mat('#ffe5b7',.2,0,{emissive:'#ffca7d',emissiveIntensity:.8}),x,.87,16.2);const glow=new THREE.PointLight('#ffd39b',.38,4);glow.position.set(x,1.05,16.2);exterior.add(glow);}
+ for(const x of [-7.6,7.6]){extBox(.12,.7,.12,brass,x,7.2,6.78,false);extBox(.28,.08,.28,mat('#fff0cf',.2,0,{emissive:'#ffcc8d',emissiveIntensity:.75}),x,7.62,6.78,false);}
+ // A light pergola creates a strong architectural silhouette over the terrace.
+ for(const x of [-8.7,8.7])extBox(.12,3.1,.12,darkTrim,x,7.35,10.1,false);
+ for(let z=8.1;z<=12.1;z+=1)extBox(17.5,.1,.12,darkTrim,0,8.9,z,false);
+ for(const x of [-8,-6,-4,-2,0,2,4,6,8])extBox(.08,.08,4.2,brass,x,8.84,10.1,false);
 exterior.add(new THREE.HemisphereLight('#e9f3ff','#7a6b58',1.65));
 const outdoorKey=new THREE.DirectionalLight('#fff0d8',2.35);outdoorKey.position.set(-8,14,12);outdoorKey.castShadow=true;outdoorKey.shadow.mapSize.set(1024,1024);exterior.add(outdoorKey);
 let isExterior=true;
@@ -529,8 +557,7 @@ function makeSwitches(root: HTMLDivElement): void {
     button.innerHTML = `<span class="switch-icon" aria-hidden="true">✳</span><span class="switch-name">${circuit.name}</span><span class="toggle" aria-hidden="true"><i></i></span>`;
     button.addEventListener('click', () => requestSwitchControl(circuit)); root.append(button); circuitButtons.set(circuit, button);
   }
-  const wireButton = document.createElement('button'); wireButton.className = 'light-switch wiring-switch'; wireButton.type = 'button'; wireButton.setAttribute('aria-pressed', 'false'); wireButton.innerHTML = '<span class="switch-icon" aria-hidden="true">ϟ</span><span class="switch-name">Show wiring</span><span class="wire-status">OFF</span>';
-  wireButton.addEventListener('click', () => { wiring.visible = !wiring.visible; wireButton.classList.toggle('is-on', wiring.visible); wireButton.setAttribute('aria-pressed', String(wiring.visible)); const status = wireButton.querySelector('.wire-status'); if (status) status.textContent = wiring.visible ? 'ON' : 'OFF'; }); root.append(wireButton);
+
 }
 
 makeSwitches(switchRoot);
