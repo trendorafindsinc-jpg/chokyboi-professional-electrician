@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { gsap } from 'gsap';
 import './style.css';
 
-type ViewKey = 'overview' | 'wiring' | 'repairs' | 'solar' | 'installations' | 'contact' | 'lighting';
+type ViewKey = 'overview' | 'wiring' | 'repairs' | 'solar' | 'installations' | 'contact' | 'lighting' | 'bedroom' | 'kitchen' | 'bathroom' | 'utility';
 type Circuit = { name: string; color: number; intensity: number; range: number; on: boolean; lights: THREE.PointLight[]; meshes: THREE.Mesh[] };
 type View = { eyebrow: string; title: string; copy: string; position: [number, number, number]; target: [number, number, number] };
 const WA = 'https://wa.me/message/GNX3YLT63S6TA1';
@@ -17,6 +17,10 @@ const views: Record<ViewKey, View> = {
   installations: { eyebrow: '04 / INSTALLATIONS', title: 'The finishing\ntouches matter.', copy: 'Lighting, sockets, switches, AC and water heater connections, generator changeover, prepaid meters and DB boards.', position: [-1.5, 3.2, 3], target: [-5, 1.3, 2] },
   contact: { eyebrow: 'GET IN TOUCH', title: 'Let’s get your\nproject moving.', copy: 'Fully active 24/7. Send a message to discuss your electrical work or arrange a site visit.', position: [0, 3, 8], target: [0, 2.1, -2] },
   lighting: { eyebrow: 'LIGHTING DESIGN', title: 'Every layer has\na purpose.', copy: 'Explore the chandelier, cove, wall accents, pendant and step lights. Turn every circuit off to see the room settle into night.', position: [0, 3.1, 7.1], target: [0, 4.9, 0] },
+  bedroom: { eyebrow: '02 / PRIVATE SUITE', title: 'Rest, with every detail\nin its place.', copy: 'Explore bedside switching, layered ceiling light, reading lamps, socket placement and the dedicated electrical points behind a comfortable bedroom.', position: [18, 3.25, 8], target: [18, 2.2, -1] },
+  kitchen: { eyebrow: '03 / WORKING KITCHEN', title: 'Power for the heart\nof the home.', copy: 'See task lighting, appliance points, dedicated kitchen circuits, extractor connections and practical power planning around the worktop.', position: [-18, 3.25, 8], target: [-18, 2.2, -1] },
+  bathroom: { eyebrow: '04 / BATHROOM', title: 'Light, comfort\nand protection.', copy: 'Discover mirror lighting, ventilation, shower-zone lighting and the importance of suitable electrical protection in wet areas.', position: [0, 3.25, -10], target: [0, 2.2, -19] },
+  utility: { eyebrow: '05 / POWER ROOM', title: 'The systems behind\nevery switch.', copy: 'Explore a custom-modelled distribution board, protective devices, inverter, battery storage and backup-power connections.', position: [18, 3.25, -10], target: [18, 2.2, -19] },
 };
 
 const host = document.querySelector<HTMLDivElement>('#scene');
@@ -141,6 +145,80 @@ for (const [x, z] of [[-3, -4.8], [3, -4.8], [-3.1, 3.4]] as [number, number][])
 const wiring = new THREE.Group(); wiring.visible = false; scene.add(wiring); const pulses: { mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3; offset: number }[] = [];
 for (const [color, points] of [[0xffae6d, [[7.75, 2.6, 0], [7.75, 6.1, 0], [0, 6.1, 0], [0, 4.7, 0]]], [0x73b8ff, [[7.75, 2.5, 0], [7.75, 6, -5.6], [-5, 6, -5.6], [-5, 3, -3]]], [0x72d79b, [[7.75, 1, 0], [7.75, .15, -5.7], [0, .15, -5.7], [0, 2, -5.2]]]] as [number, [number, number, number][]][]) { const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z))); const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 100, .025, 6), new THREE.MeshBasicMaterial({ color, depthTest: false })); wiring.add(cable); for (let i = 0; i < 4; i++) { const bead = new THREE.Mesh(new THREE.SphereGeometry(.065, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff8e9' })); wiring.add(bead); pulses.push({ mesh: bead, curve, offset: i / 4 }); } }
 
+
+// Additional rooms are modelled from original Three.js geometry and materials.
+// No downloaded room meshes or converted stock artefacts are used.
+const roomWall = mat('#d9d4cb', .82), roomFloor = mat('#b7b4ae', .55), roomTrim = mat('#b68b5b', .34, .55);
+const bedFabric = mat('#a9aeb6', .94), bedWood = mat('#684b3a', .48), cabinetCream = mat('#e7e2d8', .42), darkAppliance = mat('#30383d', .28, .32);
+function roomShell(cx: number, cz: number, tone: THREE.Material = roomWall): void {
+  box(14, .22, 14, roomFloor, cx, -.14, cz, false);
+  box(14, 5.8, .2, tone, cx, 2.8, cz - 7);
+  box(.2, 5.8, 14, tone, cx - 7, 2.8, cz);
+  box(.2, 5.8, 14, tone, cx + 7, 2.8, cz);
+  box(14, .16, .2, roomTrim, cx, 5.68, cz - 7, false);
+  box(.2, .16, 14, roomTrim, cx - 7, 5.68, cz, false);
+  box(.2, .16, 14, roomTrim, cx + 7, 5.68, cz, false);
+}
+const bedroomCircuit = circuit('Bedroom', 0xffc3a0, .82, 7.5);
+const kitchenCircuit = circuit('Kitchen', 0xffe0a0, .9, 8);
+const bathroomCircuit = circuit('Bathroom', 0x9edcff, .62, 5);
+const utilityCircuit = circuit('Power room', 0x8ce6bb, .75, 6);
+roomShell(18, 0);
+// Bedroom: custom bed, upholstered headboard, side tables, wardrobe, pendant and reading lights.
+box(5.1, .34, 2.7, bedWood, 18, .28, 2.2);
+rounded(4.95, .42, 2.55, .18, bedFabric, 18, .62, 2.2, 7);
+rounded(4.72, .2, 2.34, .14, mat('#e5e0d8', .98), 18, .91, 2.2, 7);
+rounded(2.15, .28, .72, .16, mat('#f1eee8', .98), 16.8, 1.08, 1.55, 7);
+rounded(2.15, .28, .72, .16, mat('#d7dce0', .98), 19.2, 1.08, 1.55, 7);
+rounded(5.35, 1.65, .24, .12, bedWood, 18, 1.3, .72, 5);
+for (const x of [14.5, 21.5]) {
+  rounded(1.55, .95, 1.15, .09, bedWood, x, .55, 1.9, 5);
+  rounded(1.25, .08, .88, .04, roomTrim, x, 1.07, 1.9, 4);
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.2, .27, .35, 20), mat('#f4e5cf', .38, 0, { emissive:'#ffc987', emissiveIntensity:.4 }));
+  lamp.position.set(x, 1.34, 1.9); scene.add(lamp); bedroomCircuit.meshes.push(lamp);
+  point(bedroomCircuit, x, 1.65, 1.9);
+}
+rounded(2.2, 2.65, .72, .08, cabinetCream, 23.5, 1.35, -4.9, 5);
+for (let y=.55;y<2.5;y+=.62) box(1.9,.025,.76,roomTrim,23.5,y,-4.5,false);
+for (const x of [16.2,19.8]) { const down = new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.045,24), mat('#fff0d6',.2,0,{emissive:'#ffcf91',emissiveIntensity:.8})); down.position.set(x,5.55,-2.8); scene.add(down); bedroomCircuit.meshes.push(down); point(bedroomCircuit,x,4.6,-2.8); }
+roomShell(-18, 0);
+// Kitchen: original island, worktops, lower/upper cabinets, sink, tap, hob and appliance blocks.
+box(12,.16,1.1,cabinetCream,-18,1.08,-5.75);
+for (const x of [-23,-20.5,-18,-15.5,-13]) {
+  rounded(2.35,1.9,.78,.045,cabinetCream,x,.95,-6.25,3);
+  rounded(2.35,.1,.83,.035,roomTrim,x,1.98,-6.22,3);
+  rounded(2.35,1.05,.55,.035,cabinetCream,x,4.1,-6.15,3);
+  box(2.35,.055,.62,roomTrim,x,3.53,-6.12,false);
+}
+rounded(2.1,.09,.72,.035,darkAppliance,-20.5,1.22,-5.68,4);
+for(let i=0;i<4;i++){const burner=new THREE.Mesh(new THREE.TorusGeometry(.19,.035,8,28),darkAppliance);burner.position.set(-21.1+(i%2)*.65,1.29,-5.7+Math.floor(i/2)*.32);scene.add(burner);}
+rounded(1.7,.18,.9,.08,mat('#aebcc0',.22,.65),-15.5,1.24,-5.7,5);
+const tap=tube([[-15.7,1.35,-5.85],[-15.7,1.8,-5.85],[-15.35,1.8,-5.85]],.035,roomTrim); tap.castShadow=false;
+rounded(4.2,.18,2.1,.08,cabinetCream,-18,.95,-1.2,6);
+for(const x of [-19.45,-18,-16.55]) rounded(.12,.85,.12,.035,roomTrim,x,.48,-1.2,3);
+for(const x of [-21,-18,-15]) { const down=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.04,20),mat('#fff0d2',.2,0,{emissive:'#ffdc9f',emissiveIntensity:.7}));down.position.set(x,5.55,-2.3);scene.add(down);kitchenCircuit.meshes.push(down);point(kitchenCircuit,x,4.65,-2.3); }
+roomShell(0, -18);
+// Bathroom: walk-in shower enclosure, vanity, mirror, basin, toilet and protected lighting.
+box(3.8, .12, 3.6, mat('#b8c8ca',.2), -4,.08,-21.7,false);
+for(const x of [-5.9,-2.1]) { const glassPanel=new THREE.Mesh(new THREE.BoxGeometry(.055,3.3,3.6),glass);glassPanel.position.set(x,1.7,-21.7);scene.add(glassPanel); }
+rounded(3.2,.9,1.1,.08,cabinetCream,3.9,.48,-23.1,5);
+rounded(1.45,.18,.85,.08,mat('#c6d5d8',.18,.22),3.9,1.02,-23.1,5);
+const mirror=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.5,.06),mat('#b7c9d0',.12,.7,{metalness:.75}));mirror.position.set(3.9,2.55,-23.65);scene.add(mirror);
+rounded(1.4,.65,1.9,.22,mat('#f0eee8',.2),-4.4,.36,-15.4,6);
+rounded(.72,.48,.85,.18,mat('#f2f0e9',.18),-4.4,.73,-15.5,6);
+for(const x of [-2.8,2.8]) { const light=new THREE.Mesh(new THREE.BoxGeometry(.08,1.5,.08),mat('#c8edff',.2,.1,{emissive:'#7ccfff',emissiveIntensity:.9}));light.position.set(x,2.7,-23.4);scene.add(light);bathroomCircuit.meshes.push(light);point(bathroomCircuit,x,2.7,-22.7); }
+roomShell(18, -18);
+// Utility room: custom distribution enclosure, breaker rows, inverter and battery bank.
+rounded(3.2,3.35,.24,.09,mat('#e9e8e2',.3),13.4,2.15,-24.55,5);
+rounded(2.8,2.95,.08,.04,mat('#242d35',.22),13.4,2.15,-24.38,4);
+for(let row=0;row<4;row++)for(let col=0;col<6;col++){
+  rounded(.27,.38,.12,.025,mat('#66737c',.32),12.25+col*.46,1.1+row*.67,-24.31,2);
+}
+rounded(1.65,2.2,.82,.12,cabinetCream,22,1.2,-24.7,5);
+rounded(1.12,.42,.06,.035,darkAppliance,22,1.75,-24.25,4);
+for(const z of [-21.5,-18.5]) { rounded(1.8,1.65,1.3,.12,darkAppliance,17,.85,z,5); const ledDot=new THREE.Mesh(new THREE.SphereGeometry(.055,12,8),new THREE.MeshBasicMaterial({color:'#7ee3ad'}));ledDot.position.set(16.06,1.2,z);scene.add(ledDot);utilityCircuit.meshes.push(ledDot); }
+for(const x of [15,18,21]) { const light=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.04,20),mat('#dcffec',.2,0,{emissive:'#79e4aa',emissiveIntensity:.65}));light.position.set(x,5.55,-20);scene.add(light);utilityCircuit.meshes.push(light);point(utilityCircuit,x,4.7,-20); }
+
 const cameraTarget = { position: new THREE.Vector3(...views.overview.position) };
 const lookTarget = { position: new THREE.Vector3(...views.overview.target) };
 const orbit = { yaw: 0, pitch: 0 };
@@ -193,6 +271,10 @@ const lightingProfiles: Record<string, { position: [number, number, number]; tar
   Sconces: { position: [0, 3.15, -2.15], target: [2.8, 3.12, -5.2], title: 'Warmth at eye level.', eyebrow: 'WALL SCONCES', copy: 'Add wall-mounted lighting with tidy wiring and placement that complements the rest of the room.' },
   'Step lights': { position: [-1.1, 2.5, .7], target: [-3.7, 1.3, -2.1], title: 'A clear path after dark.', eyebrow: 'STAIR & STEP LIGHTS', copy: 'Low-level step lighting makes the staircase easier to see. Chokyboi can plan and wire a dedicated circuit.' },
   'Floor lamp': { position: [1.4, 2.55, 5], target: [3.9, 2.25, 2.75], title: 'Add a layer of light.', eyebrow: 'LOUNGE LIGHTING', copy: 'Layer the room with a focused lounge light, then balance it with the ceiling and feature circuits.' },
+  Bedroom: { position: [18, 3.1, 7], target: [18, 2.2, 1.8], title: 'A calmer kind of comfort.', eyebrow: 'BEDROOM LIGHTING', copy: 'Independent bedside controls, soft ceiling light and practical power points keep the suite comfortable and functional.' },
+  Kitchen: { position: [-18, 3.1, 7], target: [-18, 1.4, -5.6], title: 'Every appliance, considered.', eyebrow: 'KITCHEN POWER', copy: 'Dedicated appliance points and well-planned task lighting help make a kitchen safer and easier to use.' },
+  Bathroom: { position: [0, 3.1, -10], target: [3, 1.8, -21], title: 'Designed for wet spaces.', eyebrow: 'BATHROOM ELECTRICAL', copy: 'Lighting and electrical installations in wet areas need suitable equipment, zoning and protective devices.' },
+  'Power room': { position: [18, 3.1, -10], target: [13.5, 2.1, -24], title: 'Protection starts here.', eyebrow: 'DISTRIBUTION & BACKUP', copy: 'Explore protective devices, circuit distribution and backup-power equipment. Actual installations must be sized and tested for the property.' },
 };
 const circuitButtons = new Map<Circuit, HTMLButtonElement>();
 function animateCircuit(circuit: Circuit): void {
@@ -225,7 +307,7 @@ function showNightOverview(): void {
   const markup = `<p class="content-eyebrow">NIGHT SCENE <span class="live-state">ALL CIRCUITS OFF</span></p><h1>City light takes over.</h1><p class="content-copy">With every circuit off, the room drops to its night ambience. Switch on a single fixture to see its light stay close to the fitting.</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Plan your lighting <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> ROOM AT NIGHT</span></div>`;
   focusScene(markup, views.overview.position, views.overview.target, 1.5);
 }
-function selectView(key: ViewKey): void { renderContent(key); document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.classList.toggle('is-active', button.dataset.view === key)); }
+function selectView(key: ViewKey): void { renderContent(key); document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.classList.toggle('is-active', button.dataset.view === key)); document.querySelectorAll<HTMLButtonElement>('[data-room]').forEach((button) => button.classList.toggle('is-active', button.dataset.room === key)); }
 renderContent('overview');
 const hotspotDefinitions: { label: string; view: ViewKey; point: THREE.Vector3 }[] = [
   { label: 'FEATURE LIGHTING', view: 'installations', point: new THREE.Vector3(-2.2, 4.9, -5.46) },
@@ -235,9 +317,14 @@ const hotspotDefinitions: { label: string; view: ViewKey; point: THREE.Vector3 }
   { label: 'BACKUP POWER', view: 'solar', point: new THREE.Vector3(7.62, 1.6, -2.1) },
   { label: 'DINING LIGHT', view: 'installations', point: new THREE.Vector3(-5, 2.92, 2) },
   { label: 'HOUSE WIRING', view: 'wiring', point: new THREE.Vector3(5.72, 4.2, -1.3) },
+  { label: 'BEDROOM LIGHTING', view: 'bedroom', point: new THREE.Vector3(18, 5.45, -2.8) },
+  { label: 'KITCHEN WORKTOP', view: 'kitchen', point: new THREE.Vector3(-18, 1.4, -5.6) },
+  { label: 'BATHROOM MIRROR', view: 'bathroom', point: new THREE.Vector3(3.9, 2.55, -23.6) },
+  { label: 'POWER & INVERTER', view: 'utility', point: new THREE.Vector3(13.4, 2.2, -24.4) },
 ];
 const hotspots = hotspotDefinitions.map((item) => { const button = document.createElement('button'); button.type = 'button'; button.className = 'hotspot'; button.dataset.view = item.view; button.textContent = item.label; button.addEventListener('click', (event) => { event.stopPropagation(); selectView(item.view); }); hotspotsRoot!.append(button); return { ...item, button }; });
 document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.addEventListener('click', () => { selectView(button.dataset.view as ViewKey); }));
+document.querySelectorAll<HTMLButtonElement>('[data-room]').forEach((button) => button.addEventListener('click', () => { selectView(button.dataset.room as ViewKey); }));
 function makeSwitches(root: HTMLDivElement): void {
   for (const circuit of circuitMap.values()) {
     const button = document.createElement('button'); button.className = 'light-switch is-on'; button.dataset.circuit = circuit.name; button.type = 'button'; button.setAttribute('aria-pressed', 'true'); button.setAttribute('aria-label', `Turn ${circuit.name} lighting off`);
