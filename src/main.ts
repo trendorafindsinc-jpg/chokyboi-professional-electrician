@@ -99,7 +99,38 @@ for (const [radius, y, count] of [[1.28, 5.2, 16], [.96, 4.9, 14], [.62, 4.62, 1
 for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, x = Math.cos(a) * .91, z = Math.sin(a) * .91; tube([[0, 5.31, 0], [x * .55, 5.37, z * .55], [x, 5.4, z]], .018, chandelierMetal); const cup = new THREE.Mesh(new THREE.CylinderGeometry(.045, .06, .11, 12), chandelierMetal); cup.position.set(x, 5.42, z); scene.add(cup); const bulb = new THREE.Mesh(new THREE.SphereGeometry(.085, 16, 12), chandelierBulb); bulb.position.set(x, 5.52, z); scene.add(bulb); chandelier.meshes.push(bulb); }
 // Sculpted wall sconces, warm stair nosing and a soft-shade floor lamp complete the lighting plan.
 for (const x of [-2.82, 2.82]) { const backplate = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .055, 24), chandelierMetal); backplate.position.set(x, 3.02, -5.48); backplate.rotation.x = Math.PI / 2; scene.add(backplate); const stem = new THREE.Mesh(new THREE.CylinderGeometry(.018, .025, .34, 12), chandelierMetal); stem.position.set(x, 3.02, -5.31); stem.rotation.x = Math.PI / 2; scene.add(stem); const shade = new THREE.Mesh(new THREE.ConeGeometry(.14, .24, 24, 1, true), mat('#f0dfc7', .24, .04, { emissive: '#ffbc78', emissiveIntensity: .75, side: THREE.DoubleSide })); shade.position.set(x, 3.14, -5.18); shade.rotation.x = Math.PI; scene.add(shade); sconces.meshes.push(shade); }
-for (let i = 0; i < 11; i++) { const x = -3.4 - i * .2, y = .16 + i * .25, z = -3.2 - Math.sin(i / 8) * 1.2; const stepGlow = rounded(.31, .025, .035, .01, mat('#ffe5bb', .2, .03, { emissive: '#ffb25e', emissiveIntensity: .78 }), x, y + .005, z + .59, 2); steps.meshes.push(stepGlow); }
+// Floating timber staircase: individually modelled cantilever treads, concealed steel spine and glass balustrade.
+const stairTimber = mat('#8b5d3c', .34, .16), stairUnder = mat('#292d32', .3, .72), stairGlass = new THREE.MeshPhysicalMaterial({ color: '#cce5ee', metalness: .08, roughness: .08, transmission: .72, transparent: true, opacity: .34, thickness: .12, ior: 1.46, side: THREE.DoubleSide }), stairEdge = mat('#c4a06a', .24, .76), stairGlowMat = mat('#ffe5bb', .2, .03, { emissive: '#ffb25e', emissiveIntensity: .78 });
+const stairSteps: THREE.Vector3[] = [];
+for (let i = 0; i < 11; i++) {
+  const x = -3.4 - i * .2, y = .16 + i * .25, z = -3.2 - Math.sin(i / 8) * 1.2;
+  const tread = rounded(.94, .16, .49, .035, stairTimber, x, y, z, 3);
+  tread.castShadow = true; tread.receiveShadow = true; stairSteps.push(new THREE.Vector3(x, y + .08, z));
+  const nosing = rounded(.91, .018, .035, .009, stairEdge, x, y + .073, z + .235, 2);
+  const underside = rounded(.72, .035, .36, .018, stairUnder, x, y - .095, z, 2);
+  const glow = rounded(.72, .018, .018, .008, stairGlowMat, x, y + .035, z + .253, 2);
+  for (const mesh of [tread,nosing,underside,glow]) { mesh.castShadow = true; mesh.receiveShadow = true; }
+  steps.meshes.push(glow);
+}
+// A sculpted central steel stringer carries the floating treads.
+tube([[-3.25,.13,-3.05],[-4.25,1.35,-3.75],[-5.45,2.72,-4.48]], .105, stairUnder);
+// Glass panels are individual architectural panes with slim brass shoe channels.
+for (const side of [-1,1]) {
+  const points: [number,number,number][] = stairSteps.map(p=>[p.x+side*.49,p.y+.52,p.z] as [number,number,number]);
+  const paneGeo = new THREE.BufferGeometry();
+  const verts:number[]=[];
+  for(let i=0;i<points.length-1;i++){
+    const a=new THREE.Vector3(...points[i]), b=new THREE.Vector3(...points[i+1]);
+    const up=new THREE.Vector3(0,.78,0), v=[a,b,b.clone().add(up),a.clone().add(up)];
+    verts.push(v[0].x,v[0].y,v[0].z,v[1].x,v[1].y,v[1].z,v[2].x,v[2].y,v[2].z,v[0].x,v[0].y,v[0].z,v[2].x,v[2].y,v[2].z,v[3].x,v[3].y,v[3].z);
+  }
+  paneGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3)); paneGeo.computeVertexNormals();
+  const pane=new THREE.Mesh(paneGeo,stairGlass); pane.castShadow=false; pane.receiveShadow=true; scene.add(pane);
+  const shoe=tube(points,.035,stairEdge); scene.add(shoe);
+  const railPoints: [number,number,number][] = points.map(p=>[p[0],p[1]+.79,p[2]]);
+  const handrail=tube(railPoints,.052,stairEdge); scene.add(handrail);
+  for(let i=0;i<points.length;i+=2){const p=points[i]; const clamp=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.08,12),stairEdge); clamp.position.set(p[0],p[1]+.08,p[2]); scene.add(clamp);}
+}
 const lampX = 3.9, lampZ = 2.75; const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(.28, .33, .06, 24), chandelierMetal); lampBase.position.set(lampX, .05, lampZ); scene.add(lampBase); const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(.025, .035, 2.05, 12), chandelierMetal); lampStem.position.set(lampX, 1.08, lampZ); scene.add(lampStem); const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(.37, .24, .45, 32, 1, true), mat('#e8ddcb', .34, 0, { emissive: '#ffd18d', emissiveIntensity: .5, side: THREE.DoubleSide })); lampShade.position.set(lampX, 2.15, lampZ); scene.add(lampShade); floorLampCircuit.meshes.push(lampShade);
 
 
