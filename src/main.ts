@@ -267,7 +267,7 @@ const taskStrip=rounded(10.6,.035,.045,.012,mat('#fff0d4',.18,0,{emissive:'#ffcf
 taskStrip.castShadow=false; kitchenTaskCircuit.meshes.push(taskStrip);
 for(const x of [-22,-19.5,-17,-14]) point(kitchenTaskCircuit,x,2.9,-5.1);
 for(const x of [-19.1,-16.9]) {
- const pendantStem=tube([[x,5.5,-1.1],[x,3.75,-1.1]],.018,roomTrim);
+ tube([[x,5.5,-1.1],[x,3.75,-1.1]],.018,roomTrim);
  const pendantRing=new THREE.Mesh(new THREE.TorusGeometry(.34,.035,10,32),mat('#fff0d6',.2,.08,{emissive:'#ffdda7',emissiveIntensity:.9}));
  pendantRing.position.set(x,3.65,-1.1); pendantRing.rotation.x=Math.PI/2; scene.add(pendantRing);
  kitchenIslandCircuit.meshes.push(pendantRing); point(kitchenIslandCircuit,x,3.2,-1.1);
@@ -307,7 +307,7 @@ exterior.name = 'Chokyboi exterior house';
 scene.add(exterior);
 const exteriorTargets: THREE.Object3D[] = [];
 const exteriorMat = (color:string,roughness=.55,metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
-const facade=exteriorMat('#e8e3d9',.72), facadeShade=exteriorMat('#b8b6ad',.68), darkTrim=exteriorMat('#26323a',.34,.38), windowGlass=new THREE.MeshPhysicalMaterial({color:'#9bc4d1',roughness:.12,metalness:.18,transmission:.28,transparent:true,opacity:.78,emissive:'#304e5a',emissiveIntensity:.18}), warmGlass=new THREE.MeshStandardMaterial({color:'#f6d8a8',emissive:'#e8a85f',emissiveIntensity:.42,roughness:.22}), exteriorWood=exteriorMat('#76523c',.38,.08), exteriorStone=exteriorMat('#9b9b91',.82);
+const facadeShade=exteriorMat('#b8b6ad',.68), darkTrim=exteriorMat('#26323a',.34,.38), exteriorStone=exteriorMat('#9b9b91',.82);
 function extBox(w:number,h:number,d:number,material:THREE.Material,x:number,y:number,z:number,hit=false):THREE.Mesh {
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material); mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; exterior.add(mesh); if(hit) exteriorTargets.push(mesh); return mesh;
 }
