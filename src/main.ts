@@ -404,7 +404,7 @@ function animateCircuit(circuit: Circuit): void {
 }
 function focusCircuit(circuit: Circuit): void {
   const profile = lightingProfiles[circuit.name]; if (!profile) return;
-  const markup = `<p class="content-eyebrow">${profile.eyebrow} <span class="live-state ${circuit.on ? 'is-on' : ''}">${circuit.on ? 'ON' : 'OFF'}</span></p><h1>${profile.title}</h1><p class="content-copy">${profile.copy}</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Ask Chokyboi about this <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> CIRCUIT ${circuit.on ? 'ACTIVE' : 'OFF'}</span></div>`;
+  const markup = `<p class="content-eyebrow">${profile.eyebrow} <span class="live-state ${circuit.on ? 'is-on' : ''}">${circuit.on ? 'ON' : 'OFF'}</span></p><h1 data-showcase-title aria-live="off">${profile.title}</h1><p class="content-copy">${profile.copy}</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Ask Chokyboi about this <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> CIRCUIT ${circuit.on ? 'ACTIVE' : 'OFF'}</span></div>`;
   focusScene(markup, profile.position, profile.target, 1.45);
   setShowcasePhrases([profile.title, 'Showcasing ' + profile.eyebrow.toLowerCase() + '.', 'Planned for comfort, safety and everyday use.']);
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.classList.remove('is-active'));
@@ -554,8 +554,20 @@ const roomDock=document.querySelector<HTMLElement>('.room-dock');
 function enterHouse():void {
  if(!isExterior)return;
  isExterior=false;
- exterior.visible=false;
  interiorObjects.forEach((object)=>{object.visible=true;});
+ exterior.traverse((object)=>{
+  if(object instanceof THREE.Mesh){
+   const materials=Array.isArray(object.material)?object.material:[object.material];
+   materials.forEach((material)=>{
+    material.transparent=true;
+    material.depthWrite=false;
+    material.needsUpdate=true;
+    gsap.to(material,{opacity:0,duration:1.12,ease:'power2.inOut'});
+   });
+  }
+ });
+ gsap.to(exterior.scale,{x:.94,y:.94,z:.94,duration:1.12,ease:'power2.in'});
+ gsap.delayedCall(1.16,()=>{exterior.visible=false;});
  hotspotsRoot!.style.display='';
  orb.hidden=false;
  roomSidebarToggle.hidden=false;
