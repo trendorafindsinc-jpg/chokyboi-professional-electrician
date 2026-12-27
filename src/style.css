@@ -269,10 +269,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--orange); outlin
   .room-dock-items { flex-wrap:nowrap; overflow-x:auto; padding-bottom:2px; scrollbar-width:none; }
   .room-dock-items::-webkit-scrollbar { display:none; }
   .room-dock button { flex:none; min-height:28px; padding:0 9px; font-size:7px; }
-  .feature-card { bottom:205px; background:rgba(9,17,29,.28); }
-  .room-toolbar { background:rgba(9,17,29,.32); }
+  .feature-card { bottom:265px; background:rgba(9,17,29,.28); }
+  .room-toolbar { background:rgba(9,17,29,.32); max-height:34vh; overflow-y:auto; }
 }
 @media (max-width:400px) {
   .room-dock { top:105px; }
-  .feature-card { bottom:202px; }
+  .feature-card { bottom:265px; }
 }
