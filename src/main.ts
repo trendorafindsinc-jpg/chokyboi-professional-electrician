@@ -360,9 +360,9 @@ function setShowcasePhrases(phrases:string[]):void {
   showcaseIndex=(showcaseIndex+1)%phrases.length;
   const next=phrases[showcaseIndex].replace(/\\n/g,'<br>');
   if(reducedMotion){title.innerHTML=next;return;}
-  gsap.to(title,{autoAlpha:0,y:-8,duration:.22,ease:'power2.in',onComplete:()=>{
+  gsap.to(title,{autoAlpha:0,duration:.24,ease:'power2.in',onComplete:()=>{
    title.innerHTML=next;
-   gsap.fromTo(title,{autoAlpha:0,y:9},{autoAlpha:1,y:0,duration:.34,ease:'power3.out',clearProps:'transform,opacity,visibility'});
+   gsap.fromTo(title,{autoAlpha:0},{autoAlpha:1,duration:.34,ease:'power3.out',clearProps:'opacity,visibility'});
   }});
  },4600);
 }
