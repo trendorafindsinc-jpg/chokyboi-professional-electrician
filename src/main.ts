@@ -404,6 +404,7 @@ wireDot.innerHTML='<span class="orb-dot-core">ϟ</span><span class="orb-dot-labe
 wireDot.addEventListener('click', () => { wiring.visible = !wiring.visible; wireDot.classList.toggle('is-on', wiring.visible); });
 orbMenu.append(wireDot);
 orbButton.addEventListener('click', () => {
+  if (orb.classList.contains('is-dragging')) return;
   const expanded = orb.classList.toggle('is-expanded');
   orbButton.setAttribute('aria-expanded', String(expanded));
   orbButton.setAttribute('aria-label', expanded ? 'Collapse lighting switches' : 'Open lighting switches');
