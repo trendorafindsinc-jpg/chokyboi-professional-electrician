@@ -364,6 +364,17 @@ function requestSwitchControl(item: Circuit): void {
   pendingCircuit = item;
   focusCircuit(item);
   switchAssist.classList.add('is-visible');
+  const profile = lightingProfiles[item.name];
+  window.setTimeout(() => {
+    if (pendingCircuit !== item || !profile) return;
+    const projected = new THREE.Vector3(...profile.target).project(camera);
+    const panelWidth = switchAssist.offsetWidth || 310;
+    const panelHeight = switchAssist.offsetHeight || 150;
+    const left = Math.max(12, Math.min(host!.clientWidth - panelWidth - 12, (projected.x * .5 + .5) * host!.clientWidth + 24));
+    const top = Math.max(82, Math.min(host!.clientHeight - panelHeight - 16, (-projected.y * .5 + .5) * host!.clientHeight - panelHeight * .5));
+    switchAssist.style.left = left + 'px'; switchAssist.style.top = top + 'px';
+    switchAssist.style.right = 'auto'; switchAssist.style.bottom = 'auto';
+  }, reducedMotion ? 40 : 1320);
   switchAssist.querySelector<HTMLElement>('.assist-title')!.textContent = item.name + ' switch';
   switchAssist.querySelector<HTMLElement>('.assist-copy')!.textContent = item.on
     ? 'This light is currently on. Would you like to switch it off?'
