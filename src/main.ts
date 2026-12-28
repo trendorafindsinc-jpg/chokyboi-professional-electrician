@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+gsap.registerPlugin(ScrollTrigger);
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 
@@ -764,6 +766,68 @@ roomDock?.querySelectorAll<HTMLButtonElement>('[data-room]').forEach(button=>but
   roomDock.classList.remove('is-open'); roomSidebarToggle.classList.remove('is-open');
   roomSidebarToggle.setAttribute('aria-expanded','false');
 }));
+
+
+/* Scroll-driven architectural journey: the pinned 3D scene follows the visitor's scroll. */
+const journeyRooms: {key:ViewKey;label:string}[] = [
+ {key:'overview',label:'LIVING ROOM'},
+ {key:'bedroom',label:'BEDROOM'},
+ {key:'kitchen',label:'KITCHEN'},
+ {key:'bathroom',label:'BATHROOM'},
+ {key:'utility',label:'POWER ROOM'},
+ {key:'lighting',label:'LIGHTING DESIGN'}
+];
+const journeyTrack=document.querySelector<HTMLElement>('#journey-scroll');
+let currentJourneyStep=-1;
+function paintJourneyRoom(key:ViewKey):void {
+ const item=views[key];
+ content!.innerHTML=`<p class="content-eyebrow">${item.eyebrow}</p><h1 data-showcase-title aria-live="off">${item.title.replace('\\n','<br>')}</h1><p class="content-copy">${item.copy}</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Ask Chokyboi about this <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> SCROLL TO EXPLORE</span></div>`;
+ activeRoomKey=roomForView(key);
+ updateOrbMenu();
+ syncRoomCircuitLights();
+ syncRoomAtmosphere();
+ document.querySelectorAll<HTMLButtonElement>('[data-room]').forEach(button=>button.classList.toggle('is-active',button.dataset.room===key));
+}
+function setJourneyStep(step:number):void {
+ if(step===currentJourneyStep)return;
+ currentJourneyStep=step;
+ if(step<0){
+  isExterior=true; exterior.visible=true;
+  interiorObjects.forEach(object=>{object.visible=false;});
+  hotspotsRoot!.style.display='none'; orb.hidden=true; roomSidebarToggle.hidden=true;
+  content!.innerHTML='<p class="content-eyebrow">CHOKYBOI / THE ELECTRICAL HOME</p><h1 data-showcase-title>A home wired for the way you live.</h1><p class="content-copy">A considered glass residence. Scroll to step inside and explore the electrical work room by room.</p><div class="content-actions"><span class="response-note"><i></i> SCROLL TO ENTER</span></div>';
+  setShowcasePhrases(['A home wired for the way you live.','Thoughtful spaces. Carefully powered.','Scroll to explore every room.']);
+  return;
+ }
+ isExterior=false; exterior.visible=false;
+ interiorObjects.forEach(object=>{object.visible=true;});
+ hotspotsRoot!.style.display='';
+ orb.hidden=false; roomSidebarToggle.hidden=false;
+ const key=journeyRooms[step-1].key;
+ paintJourneyRoom(key);
+}
+if(journeyTrack){
+ gsap.set(cameraTarget.position,{x:0,y:7.5,z:29});
+ gsap.set(lookTarget.position,{x:0,y:4.2,z:0});
+ const journeyTimeline=gsap.timeline({
+  defaults:{ease:'none'},
+  scrollTrigger:{trigger:'#room',start:'top top',end:'bottom bottom',scrub:reducedMotion?false:1,invalidateOnRefresh:true}
+ });
+ const journeyStops=[{position:[0,3.35,8],target:[0,2.3,-2]},{position:[18,3.45,9.8],target:[18,2.25,-.35]},{position:[-18,3.25,8],target:[-18,2.2,-1]},{position:[0,3.25,-10],target:[0,2.2,-19]},{position:[18,3.25,-10],target:[18,2.2,-19]},{position:[0,3.1,7.1],target:[0,4.9,0]}] as const;
+ journeyStops.forEach((stop,index)=>{
+  const at=index+1;
+  journeyTimeline.to(cameraTarget.position,{x:stop.position[0],y:stop.position[1],z:stop.position[2],duration:1},index);
+  journeyTimeline.to(lookTarget.position,{x:stop.target[0],y:stop.target[1],z:stop.target[2],duration:1},index);
+ });
+ journeyTimeline.scrollTrigger?.animation?.eventCallback?.('onUpdate',()=>{});
+ journeyTimeline.eventCallback('onUpdate',()=>{
+  const progress=journeyTimeline.progress();
+  const step=Math.min(journeyRooms.length,Math.floor(progress*journeyRooms.length+0.00001));
+  setJourneyStep(progress<.025?-1:step);
+ });
+ ScrollTrigger.create({trigger:'#room',start:'top top',end:'bottom bottom',onLeave:()=>setJourneyStep(journeyRooms.length),onEnterBack:()=>setJourneyStep(0)});
+ ScrollTrigger.refresh();
+}
 
 const allOffButton = document.querySelector<HTMLButtonElement>('#all-off');
 allOffButton?.addEventListener('click', () => { for (const circuit of circuitMap.values()) { circuit.on = false; animateCircuit(circuit); updateCircuitButton(circuit); } allOffButton.classList.add('is-active'); allOffButton.setAttribute('aria-pressed', 'true'); gsap.fromTo(allOffButton, { scale: .96, y: 1 }, { scale: 1, y: 0, duration: reducedMotion ? 0 : .38, ease: 'back.out(1.7)', overwrite: 'auto' }); syncRoomAtmosphere(); showNightOverview(); });
