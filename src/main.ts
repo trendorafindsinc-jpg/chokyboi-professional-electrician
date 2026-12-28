@@ -779,6 +779,8 @@ const journeyRooms: {key:ViewKey;label:string}[] = [
 ];
 const journeyTrack=document.querySelector<HTMLElement>('#journey-scroll');
 let currentJourneyStep=-1;
+const journeyProgressFill=document.querySelector<HTMLElement>('.journey-progress i');
+const journeyCue=document.querySelector<HTMLElement>('.journey-cue');
 function paintJourneyRoom(key:ViewKey):void {
  const item=views[key];
  content!.innerHTML=`<p class="content-eyebrow">${item.eyebrow}</p><h1 data-showcase-title aria-live="off">${item.title.replace('\\n','<br>')}</h1><p class="content-copy">${item.copy}</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Ask Chokyboi about this <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> SCROLL TO EXPLORE</span></div>`;
@@ -820,6 +822,8 @@ if(journeyTrack){
  });
  journeyTimeline.eventCallback('onUpdate',()=>{
   const progress=journeyTimeline.progress();
+  if(journeyProgressFill)journeyProgressFill.style.transform=`scaleX(${progress})`;
+  if(journeyCue)journeyCue.innerHTML=progress>.985?'JOURNEY COMPLETE <span>✓</span>':progress<.025?'SCROLL TO ENTER <span>↓</span>':`SCROLL THROUGH THE HOME <span>↓</span>`;
   const step=Math.min(journeyRooms.length,Math.floor(progress*journeyRooms.length+0.00001));
   setJourneyStep(progress<.025?-1:step);
  });
