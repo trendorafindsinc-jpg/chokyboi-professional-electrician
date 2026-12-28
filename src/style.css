@@ -344,3 +344,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--orange); outlin
   .orb-core,.orb-ring { animation:none; }
   .orb-dot,.switch-orb,.switch-assist { transition-duration:.01ms; }
 }
+
+
+@media (max-width:760px) {
+ .feature-card,.room-dock.is-open,.switch-assist,.room-sidebar-toggle,.switch-orb,.orb-dot-label{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}
+ .orb-core,.orb-ring{animation:none!important;}
+ .switch-orb{box-shadow:0 0 10px rgba(91,213,255,.45),inset 0 0 12px rgba(255,255,255,.3);}
+ .feature-card{box-shadow:0 10px 24px rgba(0,0,0,.18);}
+}
