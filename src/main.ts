@@ -361,7 +361,7 @@ exteriorSkyPhoto.position.set(0,24,-60);exteriorSkyPhoto.renderOrder=-90;exterio
 const exteriorSkyPhotoLoader=new THREE.TextureLoader();
 exteriorSkyPhotoLoader.setCrossOrigin('anonymous');
 exteriorSkyPhotoLoader.load(
- 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Beautiful_moon_covered_by_clouds.jpg/1280px-Beautiful_moon_covered_by_clouds.jpg',
+ 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Beautiful_moon_covered_by_clouds.jpg/1280px-Beautiful_moon_covered_by_clouds.jpg',
  texture=>{texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());exteriorSkyPhotoMaterial.map=texture;exteriorSkyPhotoMaterial.needsUpdate=true;exteriorSkyPhoto.visible=true;},
  undefined,
  error=>console.warn('Photographic night sky unavailable; using the local cloud-sky fallback.',error)
@@ -950,4 +950,4 @@ renderer.setAnimationLoop((time=0)=>{
  if(!isExterior)for(const spot of hotspots){projectedHotspot.copy(spot.point).project(camera);const visible=projectedHotspot.z>-1&&projectedHotspot.z<1&&Math.abs(projectedHotspot.x)<1.18&&Math.abs(projectedHotspot.y)<1.14;spot.button.style.display=visible?'flex':'none';if(visible){spot.button.style.left=`${(projectedHotspot.x*.5+.5)*host!.clientWidth}px`;spot.button.style.top=`${(-projectedHotspot.y*.5+.5)*host!.clientHeight}px`;}}
  renderer.render(scene,camera);
 });
-window.addEventListener('beforeunload', () => { observer.disconnect(); renderer.dispose(); screenTexture.dispose(); });
+window.addEventListener('beforeunload', () => { observer.disconnect(); renderer.dispose(); screenTexture.dispose(); exteriorNightTexture.dispose(); exteriorSkyPhotoMaterial.map?.dispose(); });
