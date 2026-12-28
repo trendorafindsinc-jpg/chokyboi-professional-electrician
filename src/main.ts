@@ -305,11 +305,15 @@ livingRoomObjects.forEach((object) => { object.visible = true; });
 const exterior = new THREE.Group();
 exterior.name = 'Chokyboi exterior house';
 scene.add(exterior);
+const exteriorArchitecture = new THREE.Group();
+exteriorArchitecture.name = 'Procedural glass-house fallback';
+exterior.add(exteriorArchitecture);
+let useProceduralArchitecture = true;
 const exteriorTargets: THREE.Object3D[] = [];
 const exteriorMat = (color:string,roughness=.55,metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
 const facadeShade=exteriorMat('#b8b6ad',.68), darkTrim=exteriorMat('#26323a',.34,.38), exteriorStone=exteriorMat('#9b9b91',.82);
 function extBox(w:number,h:number,d:number,material:THREE.Material,x:number,y:number,z:number,hit=false):THREE.Mesh {
- const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material); mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; exterior.add(mesh); if(hit) exteriorTargets.push(mesh); return mesh;
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material); mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; (useProceduralArchitecture ? exteriorArchitecture : exterior).add(mesh); if(hit) exteriorTargets.push(mesh); return mesh;
 }
 function extSphere(radius:number,material:THREE.Material,x:number,y:number,z:number):THREE.Mesh {
  const mesh=new THREE.Mesh(new THREE.SphereGeometry(radius,18,14),material); mesh.position.set(x,y,z); mesh.scale.y=.62; exterior.add(mesh); return mesh;
@@ -345,6 +349,7 @@ extBox(5.4,.18,2.3,darkTrim,0,5.05,7.8,true);
 for(const x of [-2.35,2.35])extBox(.2,3.2,.2,darkTrim,x,3.55,7.95);
 extBox(5.1,.08,1.8,architecturalGlass,0,4.25,7.77,false);
 for(let i=0;i<4;i++)extBox(3.1,.12,.7,exteriorStone,0,.42+i*.13,8.1+i*.65,false);
+useProceduralArchitecture = false;
 extBox(28,.18,25,exteriorMat('#687c63',.95),0,-.18,0);extBox(3.5,.12,12,exteriorStone,0,.02,14.3);
 for(const x of [-11,-9,9,11]){extBox(.28,2.1,.28,exteriorMat('#624a37'),x,1,2);extSphere(1.45,exteriorMat('#526d57',.9),x,2.45,2);extSphere(1.1,exteriorMat('#67816a',.9),x+.45,3,2.15);}
 
@@ -382,7 +387,7 @@ for(const x of [-11,-9,9,11]){extBox(.28,2.1,.28,exteriorMat('#624a37'),x,1,2);e
 exterior.add(new THREE.HemisphereLight('#e9f3ff','#7a6b58',1.65));
 const outdoorKey=new THREE.DirectionalLight('#fff0d8',1.7);outdoorKey.position.set(-8,14,12);outdoorKey.castShadow=false;exterior.add(outdoorKey);
 
-// Load an openly licensed, real glass-house model; the detailed procedural house is the offline fallback.
+// Load the bundled CC0 Modern Villa model. Keep the landscaped arrival court as the scene around it.
 const exteriorSensorGroup=new THREE.Group(); exterior.add(exteriorSensorGroup);
 function setExteriorSensors(points:{x:number;y:number;z:number;side?:'left'|'right'}[]):void {
  exteriorSensorGroup.clear(); exteriorTargets.length=0;
@@ -399,18 +404,42 @@ function setExteriorSensors(points:{x:number;y:number;z:number;side?:'left'|'rig
  }
 }
 setExteriorSensors([{x:-6.3,y:4.55,z:6.92},{x:0,y:1.95,z:7.12},{x:6.3,y:4.55,z:6.92},{x:0,y:7.65,z:6.92},{x:-8.5,y:3.55,z:0,side:'left'},{x:8.5,y:3.55,z:0,side:'right'}]);
-const proceduralExteriorObjects=[...exterior.children].filter(object=>object!==exteriorSensorGroup);
 const houseLoader=new GLTFLoader();
-houseLoader.load('https://grab3d.com/dl/glass-house/glass-house.glb',(gltf)=>{
- const model=gltf.scene; const originalBounds=new THREE.Box3().setFromObject(model); const originalSize=originalBounds.getSize(new THREE.Vector3());
- model.scale.setScalar(18/Math.max(originalSize.x,originalSize.z,.001)); model.updateMatrixWorld(true);
- const scaledBounds=new THREE.Box3().setFromObject(model); const center=scaledBounds.getCenter(new THREE.Vector3());
- model.position.x-=center.x; model.position.y-=scaledBounds.min.y; model.position.z-=center.z;
- model.traverse(object=>{if(object instanceof THREE.Mesh){object.castShadow=false;object.receiveShadow=false;const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>{if(material instanceof THREE.MeshPhysicalMaterial&&material.transmission>0){material.transmission=0;material.transparent=true;material.opacity=Math.min(material.opacity||.35,.48);material.depthWrite=false;material.needsUpdate=true;}});}});
- proceduralExteriorObjects.forEach(object=>{object.visible=false;}); exterior.add(model);
- const bounds=new THREE.Box3().setFromObject(model), size=bounds.getSize(new THREE.Vector3()), centerAfter=bounds.getCenter(new THREE.Vector3()), front=bounds.max.z+.18;
- setExteriorSensors([{x:centerAfter.x-size.x*.31,y:bounds.min.y+size.y*.66,z:front},{x:centerAfter.x,y:bounds.min.y+size.y*.34,z:front},{x:centerAfter.x+size.x*.31,y:bounds.min.y+size.y*.66,z:front},{x:centerAfter.x,y:bounds.min.y+size.y*.86,z:front},{x:bounds.min.x-.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'left'},{x:bounds.max.x+.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'right'}]);
-},undefined,()=>{/* Keep the custom glass residence available when the asset host is offline. */});
+houseLoader.load('/assets/modern-minimalist-villa.glb',(gltf)=>{
+ const model=gltf.scene;
+ const originalBounds=new THREE.Box3().setFromObject(model);
+ const originalSize=originalBounds.getSize(new THREE.Vector3());
+ model.scale.setScalar(18/Math.max(originalSize.x,originalSize.z,.001));
+ model.updateMatrixWorld(true);
+ const scaledBounds=new THREE.Box3().setFromObject(model);
+ const center=scaledBounds.getCenter(new THREE.Vector3());
+ model.position.set(-center.x,-scaledBounds.min.y,-center.z);
+ model.updateMatrixWorld(true);
+ model.name='Bundled CC0 Modern Villa';
+ model.traverse(object=>{
+  if(object instanceof THREE.Mesh){
+   object.castShadow=false; object.receiveShadow=false;
+   object.frustumCulled=true;
+  }
+ });
+ exteriorArchitecture.visible=false;
+ exterior.add(model);
+ const bounds=new THREE.Box3().setFromObject(model);
+ const size=bounds.getSize(new THREE.Vector3());
+ const centerAfter=bounds.getCenter(new THREE.Vector3());
+ const front=bounds.max.z+.2;
+ setExteriorSensors([
+  {x:bounds.min.x+size.x*.2,y:bounds.min.y+size.y*.7,z:front},
+  {x:centerAfter.x,y:bounds.min.y+size.y*.28,z:front},
+  {x:bounds.max.x-size.x*.2,y:bounds.min.y+size.y*.7,z:front},
+  {x:centerAfter.x,y:bounds.min.y+size.y*.91,z:front},
+  {x:bounds.min.x-.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'left'},
+  {x:bounds.max.x+.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'right'}
+ ]);
+},undefined,(error)=>{
+ console.error('Bundled Modern Villa failed to load; using the procedural glass-house fallback.',error);
+ exteriorArchitecture.visible=true;
+});
 let isExterior=true;
 
 const cameraTarget = { position: new THREE.Vector3(0, 7.5, 29) };
