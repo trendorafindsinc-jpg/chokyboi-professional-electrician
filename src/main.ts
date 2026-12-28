@@ -417,7 +417,7 @@ const cameraTarget = { position: new THREE.Vector3(0, 7.5, 29) };
 const lookTarget = { position: new THREE.Vector3(0, 4.2, 0) };
 const orbit = { yaw: 0, pitch: 0 };
 const roomMood = { nightMix: 0 };
-let currentPosition = new THREE.Vector3(0, 7.5, 29), currentLook = new THREE.Vector3(0, 4.2, 0), dragging: { x: number; y: number } | null = null;
+let dragging: { x: number; y: number } | null = null;
 
 function updateRoomAtmosphere(): void {
   currentSkyColor.copy(daySkyColor).lerp(nightSkyColor, roomMood.nightMix);
