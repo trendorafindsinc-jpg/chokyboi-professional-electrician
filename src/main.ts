@@ -858,7 +858,6 @@ function runVoiceCommand(raw: string): void {
  }
  const source = room ? roomCircuitsForVoice(room) : circuitsForRoom();
  if (!source.length) { speakVoiceReply('I cannot find lighting circuits for that room yet.'); return; }
- const targetText = command.replace(/\b(turn|switch|the|light|lights|please|on|off|up|down|activate|shut|extinguish)\b/g,' ').replace(/\s+/g,' ').trim();
  let target: Circuit | undefined;
  if (/\b(tv light|television light|media wall|tv backlight)\b/.test(command)) target = circuitMap.get('Media wall');
  else if (/\b(chandelier)\b/.test(command)) target = source.find(item => item.name === 'Chandelier');
