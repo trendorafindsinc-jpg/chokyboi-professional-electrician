@@ -389,7 +389,7 @@ const outdoorKey=new THREE.DirectionalLight('#fff0d8',1.7);outdoorKey.position.s
 
 // Load the bundled CC0 Modern Villa model. Keep the landscaped arrival court as the scene around it.
 const exteriorSensorGroup=new THREE.Group(); exterior.add(exteriorSensorGroup);
-function setExteriorSensors(points:{x:number;y:number;z:number;side?:'left'|'right'}[]):void {
+function setExteriorSensors(points:{x:number;y:number;z:number;side?:'left'|'right';room:ViewKey}[]):void {
  exteriorSensorGroup.clear(); exteriorTargets.length=0;
  const hitMaterial=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:0,depthWrite:false});
  const ringMaterial=new THREE.MeshBasicMaterial({color:'#8deaff'});
@@ -397,13 +397,13 @@ function setExteriorSensors(points:{x:number;y:number;z:number;side?:'left'|'rig
  for(const point of points){
   const marker=new THREE.Group(); marker.position.set(point.x,point.y,point.z);
   if(point.side)marker.rotation.y=point.side==='left'?-Math.PI/2:Math.PI/2;
-  const hit=new THREE.Mesh(new THREE.SphereGeometry(.46,12,10),hitMaterial); hit.userData.exteriorSensor=true;
+  const hit=new THREE.Mesh(new THREE.SphereGeometry(.46,12,10),hitMaterial); hit.userData.exteriorSensor=true; hit.userData.room=point.room;
   const ring=new THREE.Mesh(new THREE.TorusGeometry(.23,.026,6,20),ringMaterial);
   const core=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),coreMaterial);
   marker.add(hit,ring,core); exteriorSensorGroup.add(marker); exteriorTargets.push(hit);
  }
 }
-setExteriorSensors([{x:-6.3,y:4.55,z:6.92},{x:0,y:1.95,z:7.12},{x:6.3,y:4.55,z:6.92},{x:0,y:7.65,z:6.92},{x:-8.5,y:3.55,z:0,side:'left'},{x:8.5,y:3.55,z:0,side:'right'}]);
+setExteriorSensors([{x:-6.3,y:4.55,z:6.92,room:'kitchen'},{x:0,y:1.95,z:7.12,room:'overview'},{x:6.3,y:4.55,z:6.92,room:'bedroom'},{x:-8.5,y:3.55,z:0,side:'left',room:'bathroom'},{x:8.5,y:3.55,z:0,side:'right',room:'utility'}]);
 const houseLoader=new GLTFLoader();
 houseLoader.load('/assets/modern-minimalist-villa.glb',(gltf)=>{
  const model=gltf.scene;
@@ -429,12 +429,11 @@ houseLoader.load('/assets/modern-minimalist-villa.glb',(gltf)=>{
  const centerAfter=bounds.getCenter(new THREE.Vector3());
  const front=bounds.max.z+.2;
  setExteriorSensors([
-  {x:bounds.min.x+size.x*.2,y:bounds.min.y+size.y*.7,z:front},
-  {x:centerAfter.x,y:bounds.min.y+size.y*.28,z:front},
-  {x:bounds.max.x-size.x*.2,y:bounds.min.y+size.y*.7,z:front},
-  {x:centerAfter.x,y:bounds.min.y+size.y*.91,z:front},
-  {x:bounds.min.x-.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'left'},
-  {x:bounds.max.x+.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'right'}
+  {x:bounds.min.x+size.x*.2,y:bounds.min.y+size.y*.7,z:front,room:'kitchen'},
+  {x:centerAfter.x,y:bounds.min.y+size.y*.28,z:front,room:'overview'},
+  {x:bounds.max.x-size.x*.2,y:bounds.min.y+size.y*.7,z:front,room:'bedroom'},
+  {x:bounds.min.x-.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'left',room:'bathroom'},
+  {x:bounds.max.x+.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'right',room:'utility'}
  ]);
 },undefined,(error)=>{
  console.error('Bundled Modern Villa failed to load; using the procedural glass-house fallback.',error);
@@ -736,23 +735,24 @@ roomSidebarToggle.setAttribute('aria-expanded','false'); roomSidebarToggle.inner
 roomSidebarToggle.hidden=true;
 host.append(roomSidebarToggle);
 const roomDock=document.querySelector<HTMLElement>('.room-dock');
-function enterHouse():void {
+function enterHouse(destination:ViewKey='overview'):void {
  if(!isExterior)return;
  isExterior=false;
  interiorObjects.forEach((object)=>{object.visible=true;});
  exterior.visible=true;
  hotspotsRoot!.style.display=''; orb.hidden=false; roomSidebarToggle.hidden=false;
  const dragHint=document.querySelector<HTMLElement>('.drag-hint'); if(dragHint)dragHint.style.display='';
- selectView('overview');
- // A two-stage camera dolly passes through the front entry; no per-mesh opacity animation.
+ selectView(destination);
+ const destinationView=views[destination];
+ // Pass through the entry, then move to the room selected by the exterior sensor.
  gsap.killTweensOf(cameraTarget.position); gsap.killTweensOf(lookTarget.position);
  cameraTarget.position.set(0,7.5,29); lookTarget.position.set(0,4.2,0);
- const duration=reducedMotion?0:(window.innerWidth<760?1.05:1.42);
+ const duration=reducedMotion?0:(window.innerWidth<760?1.5:1.9);
  const entry=gsap.timeline({onComplete:()=>{exterior.visible=false;syncRoomCircuitLights();}});
- entry.to(cameraTarget.position,{x:0,y:4.7,z:12.5,duration:duration*.46,ease:'power2.inOut'},0);
- entry.to(lookTarget.position,{x:0,y:3.6,z:1.2,duration:duration*.46,ease:'power2.inOut'},0);
- entry.to(cameraTarget.position,{x:0,y:3.35,z:8,duration:duration*.54,ease:'power2.out'},duration*.44);
- entry.to(lookTarget.position,{x:0,y:2.3,z:-2,duration:duration*.54,ease:'power2.out'},duration*.44);
+ entry.to(cameraTarget.position,{x:0,y:4.7,z:12.5,duration:duration*.4,ease:'power2.inOut'},0);
+ entry.to(lookTarget.position,{x:0,y:3.6,z:1.2,duration:duration*.4,ease:'power2.inOut'},0);
+ entry.to(cameraTarget.position,{x:destinationView.position[0],y:destinationView.position[1],z:destinationView.position[2],duration:duration*.6,ease:'power2.out'},duration*.4);
+ entry.to(lookTarget.position,{x:destinationView.target[0],y:destinationView.target[1],z:destinationView.target[2],duration:duration*.6,ease:'power2.out'},duration*.4);
 }
 roomSidebarToggle.addEventListener('click',()=>{
   const open=roomDock?.classList.toggle('is-open') ?? false;
@@ -781,7 +781,8 @@ renderer.domElement.addEventListener('pointerup', (event) => {
     exteriorPointer.x=((event.clientX-rect.left)/rect.width)*2-1;
     exteriorPointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
     exteriorRaycaster.setFromCamera(exteriorPointer,camera);
-    if(exteriorRaycaster.intersectObjects(exteriorTargets,false).length)enterHouse();
+    const sensorHit=exteriorRaycaster.intersectObjects(exteriorTargets,false)[0]?.object;
+    if(sensorHit)enterHouse((sensorHit.userData.room as ViewKey|undefined)??'overview');
   }
   if(moved<8&&!isExterior&&interactiveSwitches.length){
     const rect = renderer.domElement.getBoundingClientRect();
