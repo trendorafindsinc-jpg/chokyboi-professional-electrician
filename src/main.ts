@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { gsap } from 'gsap';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 
 type ViewKey = 'overview' | 'wiring' | 'repairs' | 'solar' | 'installations' | 'contact' | 'lighting' | 'bedroom' | 'kitchen' | 'bathroom' | 'utility';
@@ -17,7 +18,7 @@ const views: Record<ViewKey, View> = {
   installations: { eyebrow: '04 / INSTALLATIONS', title: 'The finishing\ntouches matter.', copy: 'Lighting, sockets, switches, AC and water heater connections, generator changeover, prepaid meters and DB boards.', position: [-1.5, 3.2, 3], target: [-5, 1.3, 2] },
   contact: { eyebrow: 'GET IN TOUCH', title: 'Let’s get your\nproject moving.', copy: 'Fully active 24/7. Send a message to discuss your electrical work or arrange a site visit.', position: [0, 3, 8], target: [0, 2.1, -2] },
   lighting: { eyebrow: 'LIGHTING DESIGN', title: 'Every layer has\na purpose.', copy: 'Explore the chandelier, cove, wall accents, pendant and step lights. Turn every circuit off to see the room settle into night.', position: [0, 3.1, 7.1], target: [0, 4.9, 0] },
-  bedroom: { eyebrow: '02 / PRIVATE SUITE', title: 'Rest, with every detail\nin its place.', copy: 'Explore bedside switching, layered ceiling light, reading lamps, socket placement and the dedicated electrical points behind a comfortable bedroom.', position: [18, 3.25, 8], target: [18, 2.2, -1] },
+  bedroom: { eyebrow: '02 / PRIVATE SUITE', title: 'Rest, with every detail\nin its place.', copy: 'Explore bedside switching, layered ceiling light, reading lamps, socket placement and the dedicated electrical points behind a comfortable bedroom.', position: [18, 3.45, 9.8], target: [18, 2.25, -.35] },
   kitchen: { eyebrow: '03 / WORKING KITCHEN', title: 'Power for the heart\nof the home.', copy: 'See task lighting, appliance points, dedicated kitchen circuits, extractor connections and practical power planning around the worktop.', position: [-18, 3.25, 8], target: [-18, 2.2, -1] },
   bathroom: { eyebrow: '04 / BATHROOM', title: 'Light, comfort\nand protection.', copy: 'Discover mirror lighting, ventilation, shower-zone lighting and the importance of suitable electrical protection in wet areas.', position: [0, 3.25, -10], target: [0, 2.2, -19] },
   utility: { eyebrow: '05 / POWER ROOM', title: 'The systems behind\nevery switch.', copy: 'Explore a custom-modelled distribution board, protective devices, inverter, battery storage and backup-power connections.', position: [18, 3.25, -10], target: [18, 2.2, -19] },
@@ -34,13 +35,13 @@ const daySkyColor = new THREE.Color('#c2c7d0'); const nightSkyColor = new THREE.
 scene.background = new THREE.Color('#bfc4d0');
 scene.fog = new THREE.Fog('#bfc4d0', 20, 42);
 const camera = new THREE.PerspectiveCamera(50, 1, .1, 70);
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.7));
+const isMobile = window.matchMedia('(max-width: 760px)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, alpha: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.12 : 1.4));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.16;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = false;
 renderer.domElement.setAttribute('aria-label', 'Interactive 3D house. Click the building to enter, then drag to explore rooms and operate the lighting controls.');
 host.prepend(renderer.domElement);
 
@@ -49,19 +50,19 @@ const cream = mat('#e9e4d8', .48), wallMat = mat('#ddd8cf', .78), charcoal = mat
 const circuitMap = new Map<string, Circuit>();
 function circuit(name: string, color: number, intensity: number, range: number): Circuit { const value = { name, color, intensity, range, on: true, lights: [], meshes: [] }; circuitMap.set(name, value); return value; }
 function box(w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number, shadows = true): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material); mesh.position.set(x, y, z); mesh.castShadow = shadows; mesh.receiveShadow = true; scene.add(mesh); return mesh;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material); mesh.position.set(x, y, z); mesh.castShadow = shadows; mesh.receiveShadow = false; scene.add(mesh); return mesh;
 }
 function rounded(w: number, h: number, d: number, radius: number, material: THREE.Material, x: number, y: number, z: number, segments = 4): THREE.Mesh {
-  const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, segments, radius), material); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); return mesh;
+  const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, Math.min(segments, 4), radius), material); mesh.position.set(x, y, z); mesh.castShadow = false; mesh.receiveShadow = false; scene.add(mesh); return mesh;
 }
 function tube(points: [number, number, number][], radius: number, material: THREE.Material, parent: THREE.Object3D = scene): THREE.Mesh {
   const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(24, points.length * 12), radius, 8, false), material); mesh.castShadow = true; parent.add(mesh); return mesh;
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(16, points.length * 8), radius, 6, false), material); mesh.castShadow = false; mesh.receiveShadow = false; parent.add(mesh); return mesh;
 }
 function point(c: Circuit, x: number, y: number, z: number): void { const l = new THREE.PointLight(c.color, c.intensity, c.range, 1.5); l.position.set(x, y, z); l.castShadow = false; scene.add(l); c.lights.push(l); }
 
 const ambientLight = new THREE.HemisphereLight('#f5f2ff', '#75604d', 1.08); scene.add(ambientLight);
-const keyLight = new THREE.DirectionalLight('#fff1d8', 2.4); keyLight.position.set(-4, 9, 7); keyLight.castShadow = true; keyLight.shadow.mapSize.set(1024, 1024); keyLight.shadow.camera.left = -12; keyLight.shadow.camera.right = 12; keyLight.shadow.camera.top = 12; keyLight.shadow.camera.bottom = -12; scene.add(keyLight);
+const keyLight = new THREE.DirectionalLight('#fff1d8', 2.4); keyLight.position.set(-4, 9, 7); keyLight.castShadow = false; scene.add(keyLight);
 const moonLight = new THREE.DirectionalLight('#9aa9db', 0); moonLight.position.set(-7, 7, -8); scene.add(moonLight);
 const cove = circuit('Cove', 0xffd39e, .92, 9), accents = circuit('Wall accents', 0xffb768, .72, 5.5), pendant = circuit('Pendant', 0xffe7c4, .9, 6.2), media = circuit('Media wall', 0xffb06f, .4, 3.6), chandelier = circuit('Chandelier', 0xffe9c9, 1.05, 7.5), sconces = circuit('Sconces', 0xffc58c, .62, 4.8), steps = circuit('Step lights', 0xffbd79, .38, 3.8), floorLampCircuit = circuit('Floor lamp', 0xffd39e, .58, 4.7);
 point(cove, -4.5, 5.8, 0); point(cove, 4.5, 5.8, 0); point(accents, -2.3, 2.8, -5.25); point(accents, 2.3, 2.8, -5.25); point(pendant, -5, 2.7, 2); point(media, 0, 2.05, -5.1); point(chandelier, 0, 4.95, .1); point(chandelier, .65, 5.05, .1); point(sconces, -2.85, 3.05, -5.1); point(sconces, 2.85, 3.05, -5.1); point(steps, -3.7, .8, -2.6); point(floorLampCircuit, 3.7, 2.4, 2.55);
@@ -314,8 +315,8 @@ function extSphere(radius:number,material:THREE.Material,x:number,y:number,z:num
  const mesh=new THREE.Mesh(new THREE.SphereGeometry(radius,18,14),material); mesh.position.set(x,y,z); mesh.scale.y=.62; exterior.add(mesh); return mesh;
 }
 // Contemporary glass residence: transparent curtain walls, slender dark frames and a floating roof canopy.
-const architecturalGlass=new THREE.MeshPhysicalMaterial({color:'#b8dce6',roughness:.075,metalness:.12,transmission:.62,transparent:true,opacity:.34,thickness:.16,ior:1.46,side:THREE.DoubleSide,depthWrite:false});
-const smokedGlass=new THREE.MeshPhysicalMaterial({color:'#6f8791',roughness:.12,metalness:.18,transmission:.38,transparent:true,opacity:.48,thickness:.12,side:THREE.DoubleSide,depthWrite:false});
+const architecturalGlass=new THREE.MeshStandardMaterial({color:'#b8dce6',roughness:.24,metalness:.12,transparent:true,opacity:.2,side:THREE.DoubleSide,depthWrite:false});
+const smokedGlass=new THREE.MeshStandardMaterial({color:'#6f8791',roughness:.3,metalness:.18,transparent:true,opacity:.32,side:THREE.DoubleSide,depthWrite:false});
 extBox(18,.42,14,exteriorStone,0,.12,0);
 extBox(18.5,.28,14.6,darkTrim,0,9.05,0);
 extBox(19,.16,15,facadeShade,0,9.25,0);
@@ -348,7 +349,7 @@ extBox(28,.18,25,exteriorMat('#687c63',.95),0,-.18,0);extBox(3.5,.12,12,exterior
 for(const x of [-11,-9,9,11]){extBox(.28,2.1,.28,exteriorMat('#624a37'),x,1,2);extSphere(1.45,exteriorMat('#526d57',.9),x,2.45,2);extSphere(1.1,exteriorMat('#67816a',.9),x+.45,3,2.15);}
 
  // Architectural detailing and believable exterior objects: paving, planting, furniture and lighting.
- const exteriorConcrete=exteriorMat('#b7b7ae',.78), pavingDark=exteriorMat('#555f60',.52), planterMat=exteriorMat('#333d40',.34,.28), leafDark=exteriorMat('#354f42',.92), leafLight=exteriorMat('#718b69',.9), outdoorWood=exteriorMat('#77553d',.48), outdoorFabric=exteriorMat('#d6d0c3',.82), waterMat=new THREE.MeshPhysicalMaterial({color:'#789da5',roughness:.12,metalness:.22,transparent:true,opacity:.72,clearcoat:1,clearcoatRoughness:.08});
+ const exteriorConcrete=exteriorMat('#b7b7ae',.78), pavingDark=exteriorMat('#555f60',.52), planterMat=exteriorMat('#333d40',.34,.28), leafDark=exteriorMat('#354f42',.92), leafLight=exteriorMat('#718b69',.9), outdoorWood=exteriorMat('#77553d',.48), outdoorFabric=exteriorMat('#d6d0c3',.82), waterMat=new THREE.MeshStandardMaterial({color:'#789da5',roughness:.32,metalness:.16,transparent:true,opacity:.62});
  function extCylinder(radiusTop:number,radiusBottom:number,height:number,material:THREE.Material,x:number,y:number,z:number):THREE.Mesh { const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radiusTop,radiusBottom,height,24),material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;exterior.add(mesh);return mesh; }
  function extSphereDetail(radius:number,material:THREE.Material,x:number,y:number,z:number):THREE.Mesh { const mesh=new THREE.Mesh(new THREE.SphereGeometry(radius,20,16),material);mesh.position.set(x,y,z);mesh.scale.y=.7;exterior.add(mesh);return mesh; }
  // Stone arrival court with visible paving joints and a darker driveway apron.
@@ -379,7 +380,37 @@ for(const x of [-11,-9,9,11]){extBox(.28,2.1,.28,exteriorMat('#624a37'),x,1,2);e
  for(let z=8.1;z<=12.1;z+=1)extBox(17.5,.1,.12,darkTrim,0,8.9,z,false);
  for(const x of [-8,-6,-4,-2,0,2,4,6,8])extBox(.08,.08,4.2,brass,x,8.84,10.1,false);
 exterior.add(new THREE.HemisphereLight('#e9f3ff','#7a6b58',1.65));
-const outdoorKey=new THREE.DirectionalLight('#fff0d8',2.35);outdoorKey.position.set(-8,14,12);outdoorKey.castShadow=true;outdoorKey.shadow.mapSize.set(1024,1024);exterior.add(outdoorKey);
+const outdoorKey=new THREE.DirectionalLight('#fff0d8',1.7);outdoorKey.position.set(-8,14,12);outdoorKey.castShadow=false;exterior.add(outdoorKey);
+
+// Load an openly licensed, real glass-house model; the detailed procedural house is the offline fallback.
+const exteriorSensorGroup=new THREE.Group(); exterior.add(exteriorSensorGroup);
+function setExteriorSensors(points:{x:number;y:number;z:number;side?:'left'|'right'}[]):void {
+ exteriorSensorGroup.clear(); exteriorTargets.length=0;
+ const hitMaterial=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:0,depthWrite:false});
+ const ringMaterial=new THREE.MeshBasicMaterial({color:'#8deaff'});
+ const coreMaterial=new THREE.MeshBasicMaterial({color:'#d9fbff'});
+ for(const point of points){
+  const marker=new THREE.Group(); marker.position.set(point.x,point.y,point.z);
+  if(point.side)marker.rotation.y=point.side==='left'?-Math.PI/2:Math.PI/2;
+  const hit=new THREE.Mesh(new THREE.SphereGeometry(.46,12,10),hitMaterial); hit.userData.exteriorSensor=true;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.23,.026,6,20),ringMaterial);
+  const core=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),coreMaterial);
+  marker.add(hit,ring,core); exteriorSensorGroup.add(marker); exteriorTargets.push(hit);
+ }
+}
+setExteriorSensors([{x:-6.3,y:4.55,z:6.92},{x:0,y:1.95,z:7.12},{x:6.3,y:4.55,z:6.92},{x:0,y:7.65,z:6.92},{x:-8.5,y:3.55,z:0,side:'left'},{x:8.5,y:3.55,z:0,side:'right'}]);
+const proceduralExteriorObjects=[...exterior.children].filter(object=>object!==exteriorSensorGroup);
+const houseLoader=new GLTFLoader();
+houseLoader.load('https://grab3d.com/dl/glass-house/glass-house.glb',(gltf)=>{
+ const model=gltf.scene; const originalBounds=new THREE.Box3().setFromObject(model); const originalSize=originalBounds.getSize(new THREE.Vector3());
+ model.scale.setScalar(18/Math.max(originalSize.x,originalSize.z,.001)); model.updateMatrixWorld(true);
+ const scaledBounds=new THREE.Box3().setFromObject(model); const center=scaledBounds.getCenter(new THREE.Vector3());
+ model.position.x-=center.x; model.position.y-=scaledBounds.min.y; model.position.z-=center.z;
+ model.traverse(object=>{if(object instanceof THREE.Mesh){object.castShadow=false;object.receiveShadow=false;const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>{if(material instanceof THREE.MeshPhysicalMaterial&&material.transmission>0){material.transmission=0;material.transparent=true;material.opacity=Math.min(material.opacity||.35,.48);material.depthWrite=false;material.needsUpdate=true;}});}});
+ proceduralExteriorObjects.forEach(object=>{object.visible=false;}); exterior.add(model);
+ const bounds=new THREE.Box3().setFromObject(model), size=bounds.getSize(new THREE.Vector3()), centerAfter=bounds.getCenter(new THREE.Vector3()), front=bounds.max.z+.18;
+ setExteriorSensors([{x:centerAfter.x-size.x*.31,y:bounds.min.y+size.y*.66,z:front},{x:centerAfter.x,y:bounds.min.y+size.y*.34,z:front},{x:centerAfter.x+size.x*.31,y:bounds.min.y+size.y*.66,z:front},{x:centerAfter.x,y:bounds.min.y+size.y*.86,z:front},{x:bounds.min.x-.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'left'},{x:bounds.max.x+.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'right'}]);
+},undefined,()=>{/* Keep the custom glass residence available when the asset host is offline. */});
 let isExterior=true;
 
 const cameraTarget = { position: new THREE.Vector3(0, 7.5, 29) };
@@ -413,12 +444,12 @@ function focusScene(markup: string, position: [number, number, number], target: 
   gsap.killTweensOf(cameraTarget.position); gsap.killTweensOf(lookTarget.position); gsap.killTweensOf(orbit);
   content!.innerHTML = markup;
   const details = content!.querySelectorAll<HTMLElement>('.content-eyebrow, h1, .content-copy, .content-actions');
-  const time = reducedMotion ? 0 : duration;
-  const timeline = gsap.timeline({ defaults: { ease: 'power3.inOut', overwrite: 'auto' } });
+  const time = reducedMotion ? 0 : (window.innerWidth < 760 ? Math.min(duration,.86) : duration);
+  const timeline = gsap.timeline({ defaults: { ease: 'power2.inOut', overwrite: 'auto' } });
   timeline.to(cameraTarget.position, { x: position[0], y: position[1], z: position[2], duration: time }, 0);
   timeline.to(lookTarget.position, { x: target[0], y: target[1], z: target[2], duration: time }, 0);
   timeline.to(orbit, { yaw: 0, pitch: 0, duration: time * .82 }, 0);
-  timeline.fromTo(content, { autoAlpha: 0, y: 17, scale: .965, filter: 'blur(6px)' }, { autoAlpha: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: reducedMotion ? 0 : .52, ease: 'power3.out', clearProps: 'filter' }, 0);
+  timeline.fromTo(content, { autoAlpha: 0, y: 12, scale: .985 }, { autoAlpha: 1, y: 0, scale: 1, duration: reducedMotion ? 0 : .34, ease: 'power2.out' }, 0);
   timeline.fromTo(details, { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: reducedMotion ? 0 : .38, stagger: reducedMotion ? 0 : .045, ease: 'power3.out', clearProps: 'transform,opacity,visibility' }, .04);
 }
 const showcaseLines: Record<ViewKey,string[]> = {
@@ -472,10 +503,10 @@ const lightingProfiles: Record<string, { position: [number, number, number]; tar
   Sconces: { position: [0, 3.15, -2.15], target: [2.8, 3.12, -5.2], title: 'Warmth at eye level.', eyebrow: 'WALL SCONCES', copy: 'Add wall-mounted lighting with tidy wiring and placement that complements the rest of the room.' },
   'Step lights': { position: [-1.1, 2.5, .7], target: [-3.7, 1.3, -2.1], title: 'A clear path after dark.', eyebrow: 'STAIR & STEP LIGHTS', copy: 'Low-level step lighting makes the staircase easier to see. Chokyboi can plan and wire a dedicated circuit.' },
   'Floor lamp': { position: [1.4, 2.55, 5], target: [3.9, 2.25, 2.75], title: 'Add a layer of light.', eyebrow: 'LOUNGE LIGHTING', copy: 'Layer the room with a focused lounge light, then balance it with the ceiling and feature circuits.' },
-  'Bedroom ceiling': { position: [18, 4.4, 7], target: [18, 5.45, -2.8], title: 'A brighter bedroom, beautifully balanced.', eyebrow: 'BEDROOM CEILING LIGHTS', copy: 'Layered ceiling lighting brings even, comfortable light across the whole bedroom.' },
-  'Bedside lamps': { position: [18, 2.2, 6], target: [18, 1.6, 1.9], title: 'Light within easy reach.', eyebrow: 'BEDSIDE LIGHTING', copy: 'Independent bedside lamps let each side of the bed have its own comfortable light.' },
-  'Bedroom cove': { position: [18, 5.0, 6], target: [18, 5.45, -1], title: 'A soft ceiling glow.', eyebrow: 'BEDROOM COVE LIGHTING', copy: 'Concealed perimeter lighting adds a softer layer for relaxing in the evening.' },
-  'Wardrobe lights': { position: [21, 2.8, 5], target: [22.3, 1.7, -4.8], title: 'A clearer view inside.', eyebrow: 'WARDROBE LIGHTING', copy: 'Dedicated wardrobe lighting helps make storage practical and easy to use.' },
+  'Bedroom ceiling': { position: [18, 4.25, 8.4], target: [18, 5.25, -2.8], title: 'A brighter bedroom, beautifully balanced.', eyebrow: 'BEDROOM CEILING LIGHTS', copy: 'Layered ceiling lighting brings even, comfortable light across the whole bedroom.' },
+  'Bedside lamps': { position: [18, 2.35, 7.4], target: [18, 1.6, 1.9], title: 'Light within easy reach.', eyebrow: 'BEDSIDE LIGHTING', copy: 'Independent bedside lamps let each side of the bed have its own comfortable light.' },
+  'Bedroom cove': { position: [18, 4.8, 7.8], target: [18, 5.45, -1], title: 'A soft ceiling glow.', eyebrow: 'BEDROOM COVE LIGHTING', copy: 'Concealed perimeter lighting adds a softer layer for relaxing in the evening.' },
+  'Wardrobe lights': { position: [20.7, 2.9, 6.8], target: [22.3, 1.7, -4.8], title: 'A clearer view inside.', eyebrow: 'WARDROBE LIGHTING', copy: 'Dedicated wardrobe lighting helps make storage practical and easy to use.' },
   'Kitchen ceiling': { position: [-18, 4.4, 7], target: [-18, 5.45, -2.3], title: 'Bright, even kitchen light.', eyebrow: 'KITCHEN CEILING LIGHTS', copy: 'Evenly spaced ceiling lights keep the kitchen bright and comfortable to work in.' },
   'Worktop lights': { position: [-18, 2.8, 5], target: [-18, 3.45, -5.7], title: 'See every detail on the worktop.', eyebrow: 'KITCHEN TASK LIGHTING', copy: 'Focused task lighting makes food preparation and everyday kitchen work easier.' },
   'Island pendants': { position: [-18, 3.6, 4], target: [-18, 3.65, -1.1], title: 'A little focus over the island.', eyebrow: 'KITCHEN ISLAND PENDANTS', copy: 'Pendant lighting gives the island its own warm pool of light and a clear visual centre.' },
@@ -487,8 +518,8 @@ const lightingProfiles: Record<string, { position: [number, number, number]; tar
 };
 const circuitButtons = new Map<Circuit, HTMLButtonElement>();
 function animateCircuit(circuit: Circuit): void {
-  const active = circuit.on;
-  circuit.lights.forEach((light, index) => { gsap.killTweensOf(light, 'intensity'); gsap.to(light, { intensity: active ? circuit.intensity : 0, duration: reducedMotion ? 0 : .5, delay: reducedMotion ? 0 : index * .035, ease: active ? 'sine.out' : 'sine.inOut' }); });
+  const active = circuit.on && circuitsForRoom().includes(circuit);
+  circuit.lights.forEach((light, index) => { gsap.killTweensOf(light, 'intensity'); gsap.to(light, { intensity: active ? circuit.intensity : 0, duration: reducedMotion ? 0 : .28, delay: reducedMotion ? 0 : index * .018, ease: active ? 'sine.out' : 'sine.inOut' }); });
   circuit.meshes.forEach((mesh) => {
     const material = mesh.material;
     if (material instanceof THREE.MeshStandardMaterial) { gsap.killTweensOf(material, 'emissiveIntensity'); gsap.to(material, { emissiveIntensity: active ? .55 : 0, duration: reducedMotion ? 0 : .46, ease: 'sine.inOut' }); }
@@ -529,6 +560,7 @@ function roomForView(key:ViewKey):ViewKey {
 function selectView(key: ViewKey): void {
  activeRoomKey=roomForView(key);
  renderContent(key);
+ syncRoomCircuitLights();
  updateOrbMenu();
  document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.classList.toggle('is-active', button.dataset.view === key));
  document.querySelectorAll<HTMLButtonElement>('[data-room]').forEach((button) => button.classList.toggle('is-active', button.dataset.room === key));
@@ -584,7 +616,7 @@ function requestSwitchControl(item: Circuit): void {
     const top = Math.max(82, Math.min(host!.clientHeight - panelHeight - 16, (-projected.y * .5 + .5) * host!.clientHeight - panelHeight * .5));
     switchAssist.style.left = left + 'px'; switchAssist.style.top = top + 'px';
     switchAssist.style.right = 'auto'; switchAssist.style.bottom = 'auto';
-  }, reducedMotion ? 40 : 1320);
+  }, reducedMotion ? 40 : (window.innerWidth < 760 ? 900 : 1320));
   switchAssist.querySelector<HTMLElement>('.assist-title')!.textContent = item.name + ' switch';
   switchAssist.querySelector<HTMLElement>('.assist-copy')!.textContent = item.on
     ? 'This light is currently on. Would you like to switch it off?'
@@ -619,6 +651,10 @@ function circuitsForRoom():Circuit[] {
  if(activeRoomKey==='utility')return all.filter(item=>item.name==='Power room');
  const otherRooms=new Set(['Bedroom ceiling','Bedside lamps','Bedroom cove','Wardrobe lights','Kitchen ceiling','Worktop lights','Island pendants','Cabinet glow','Bathroom','Power room']);
  return all.filter(item=>!otherRooms.has(item.name));
+}
+function syncRoomCircuitLights():void {
+ const active=new Set(circuitsForRoom());
+ for(const item of circuitMap.values())for(const light of item.lights){gsap.killTweensOf(light,'intensity');light.intensity=item.on&&active.has(item)?item.intensity:0;}
 }
 function updateOrbMenu():void {
  orbMenu.innerHTML='';
@@ -675,25 +711,19 @@ function enterHouse():void {
  if(!isExterior)return;
  isExterior=false;
  interiorObjects.forEach((object)=>{object.visible=true;});
- exterior.traverse((object)=>{
-  if(object instanceof THREE.Mesh){
-   const materials=Array.isArray(object.material)?object.material:[object.material];
-   materials.forEach((material)=>{
-    material.transparent=true;
-    material.depthWrite=false;
-    material.needsUpdate=true;
-    gsap.to(material,{opacity:0,duration:1.12,ease:'power2.inOut'});
-   });
-  }
- });
- gsap.to(exterior.scale,{x:.94,y:.94,z:.94,duration:1.12,ease:'power2.in'});
- gsap.delayedCall(1.16,()=>{exterior.visible=false;});
- hotspotsRoot!.style.display='';
- orb.hidden=false;
- roomSidebarToggle.hidden=false;
- const dragHint=document.querySelector<HTMLElement>('.drag-hint');
- if(dragHint)dragHint.style.display='';
+ exterior.visible=true;
+ hotspotsRoot!.style.display=''; orb.hidden=false; roomSidebarToggle.hidden=false;
+ const dragHint=document.querySelector<HTMLElement>('.drag-hint'); if(dragHint)dragHint.style.display='';
  selectView('overview');
+ // A two-stage camera dolly passes through the front entry; no per-mesh opacity animation.
+ gsap.killTweensOf(cameraTarget.position); gsap.killTweensOf(lookTarget.position);
+ cameraTarget.position.set(0,7.5,29); lookTarget.position.set(0,4.2,0);
+ const duration=reducedMotion?0:(window.innerWidth<760?1.05:1.42);
+ const entry=gsap.timeline({onComplete:()=>{exterior.visible=false;syncRoomCircuitLights();}});
+ entry.to(cameraTarget.position,{x:0,y:4.7,z:12.5,duration:duration*.46,ease:'power2.inOut'},0);
+ entry.to(lookTarget.position,{x:0,y:3.6,z:1.2,duration:duration*.46,ease:'power2.inOut'},0);
+ entry.to(cameraTarget.position,{x:0,y:3.35,z:8,duration:duration*.54,ease:'power2.out'},duration*.44);
+ entry.to(lookTarget.position,{x:0,y:2.3,z:-2,duration:duration*.54,ease:'power2.out'},duration*.44);
 }
 roomSidebarToggle.addEventListener('click',()=>{
   const open=roomDock?.classList.toggle('is-open') ?? false;
@@ -738,7 +768,15 @@ renderer.domElement.addEventListener('pointerup', (event) => {
 });
 renderer.domElement.addEventListener('pointercancel', () => { dragging = null; });
 renderer.domElement.addEventListener('pointermove', (event) => { if (!dragging) return; orbit.yaw += (event.clientX - dragging.x) * .004; orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + (event.clientY - dragging.y) * .003, -.42, .48); dragging = { x: event.clientX, y: event.clientY }; });
-function resize(): void { const w = host!.clientWidth; const h = host!.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 700 ? 67 : 51; camera.updateProjectionMatrix(); }
+function resize(): void { const w = host!.clientWidth; const h = host!.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(window.devicePixelRatio,w<760?1.12:1.4)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 700 ? 63 : 51; camera.updateProjectionMatrix(); }
 const observer = new ResizeObserver(resize); observer.observe(host); resize();
-renderer.setAnimationLoop(() => { currentPosition.copy(cameraTarget.position); currentLook.copy(lookTarget.position); camera.position.copy(currentPosition); camera.lookAt(currentLook); camera.rotateY(orbit.yaw); camera.rotateX(orbit.pitch); for (const spot of hotspots) { const projected = spot.point.clone().project(camera); const visible = projected.z > -1 && projected.z < 1 && Math.abs(projected.x) < 1.18 && Math.abs(projected.y) < 1.14; spot.button.style.display = visible ? 'flex' : 'none'; spot.button.style.left = `${(projected.x * .5 + .5) * host!.clientWidth}px`; spot.button.style.top = `${(-projected.y * .5 + .5) * host!.clientHeight}px`; } renderer.render(scene, camera); });
+let lastRenderedAt=0;
+const renderInterval=window.innerWidth<760?1000/30:1000/60;
+const projectedHotspot=new THREE.Vector3();
+renderer.setAnimationLoop((time=0)=>{
+ if(time-lastRenderedAt<renderInterval)return; lastRenderedAt=time;
+ camera.position.copy(cameraTarget.position); camera.lookAt(lookTarget.position); camera.rotateY(orbit.yaw); camera.rotateX(orbit.pitch);
+ if(!isExterior)for(const spot of hotspots){projectedHotspot.copy(spot.point).project(camera);const visible=projectedHotspot.z>-1&&projectedHotspot.z<1&&Math.abs(projectedHotspot.x)<1.18&&Math.abs(projectedHotspot.y)<1.14;spot.button.style.display=visible?'flex':'none';if(visible){spot.button.style.left=`${(projectedHotspot.x*.5+.5)*host!.clientWidth}px`;spot.button.style.top=`${(-projectedHotspot.y*.5+.5)*host!.clientHeight}px`;}}
+ renderer.render(scene,camera);
+});
 window.addEventListener('beforeunload', () => { observer.disconnect(); renderer.dispose(); screenTexture.dispose(); });
