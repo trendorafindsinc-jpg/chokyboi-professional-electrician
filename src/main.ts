@@ -403,7 +403,7 @@ function setExteriorSensors(points:{x:number;y:number;z:number;side?:'left'|'rig
   marker.add(hit,ring,core); exteriorSensorGroup.add(marker); exteriorTargets.push(hit);
  }
 }
-setExteriorSensors([{x:-6.3,y:4.55,z:6.92,room:'kitchen'},{x:0,y:1.95,z:7.12,room:'overview'},{x:6.3,y:4.55,z:6.92,room:'bedroom'},{x:-8.5,y:3.55,z:0,side:'left',room:'bathroom'},{x:8.5,y:3.55,z:0,side:'right',room:'utility'}]);
+setExteriorSensors([{x:-6.3,y:4.55,z:6.92,room:'kitchen'},{x:0,y:1.95,z:7.12,room:'overview'},{x:6.3,y:4.55,z:6.92,room:'bedroom'},{x:0,y:8.25,z:6.92,room:'lighting'},{x:-8.5,y:3.55,z:0,side:'left',room:'bathroom'},{x:8.5,y:3.55,z:0,side:'right',room:'utility'}]);
 const houseLoader=new GLTFLoader();
 houseLoader.load('/assets/modern-minimalist-villa.glb',(gltf)=>{
  const model=gltf.scene;
@@ -432,6 +432,7 @@ houseLoader.load('/assets/modern-minimalist-villa.glb',(gltf)=>{
   {x:bounds.min.x+size.x*.2,y:bounds.min.y+size.y*.7,z:front,room:'kitchen'},
   {x:centerAfter.x,y:bounds.min.y+size.y*.28,z:front,room:'overview'},
   {x:bounds.max.x-size.x*.2,y:bounds.min.y+size.y*.7,z:front,room:'bedroom'},
+  {x:centerAfter.x,y:bounds.max.y+.28,z:front,room:'lighting'},
   {x:bounds.min.x-.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'left',room:'bathroom'},
   {x:bounds.max.x+.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'right',room:'utility'}
  ]);
