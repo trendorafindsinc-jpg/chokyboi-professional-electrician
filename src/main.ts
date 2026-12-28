@@ -815,7 +815,6 @@ if(journeyTrack){
  });
  const journeyStops=[{position:[0,3.35,8],target:[0,2.3,-2]},{position:[18,3.45,9.8],target:[18,2.25,-.35]},{position:[-18,3.25,8],target:[-18,2.2,-1]},{position:[0,3.25,-10],target:[0,2.2,-19]},{position:[18,3.25,-10],target:[18,2.2,-19]},{position:[0,3.1,7.1],target:[0,4.9,0]}] as const;
  journeyStops.forEach((stop,index)=>{
-  const at=index+1;
   journeyTimeline.to(cameraTarget.position,{x:stop.position[0],y:stop.position[1],z:stop.position[2],duration:1},index);
   journeyTimeline.to(lookTarget.position,{x:stop.target[0],y:stop.target[1],z:stop.target[2],duration:1},index);
  });
