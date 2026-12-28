@@ -354,6 +354,18 @@ const exteriorSky = new THREE.Mesh(
  new THREE.MeshBasicMaterial({map:exteriorNightTexture,side:THREE.BackSide,depthWrite:false,fog:false})
 );
 exteriorSky.position.y=5;exteriorSky.renderOrder=-100;exterior.add(exteriorSky);
+// A real CC0 moon-and-cloud photograph sits behind the villa; the generated sky remains as an offline fallback.
+const exteriorSkyPhotoMaterial=new THREE.MeshBasicMaterial({color:'#ffffff',depthWrite:false,fog:false,toneMapped:false});
+const exteriorSkyPhoto=new THREE.Mesh(new THREE.PlaneGeometry(220,124),exteriorSkyPhotoMaterial);
+exteriorSkyPhoto.position.set(0,24,-60);exteriorSkyPhoto.renderOrder=-90;exteriorSkyPhoto.visible=false;exterior.add(exteriorSkyPhoto);
+const exteriorSkyPhotoLoader=new THREE.TextureLoader();
+exteriorSkyPhotoLoader.setCrossOrigin('anonymous');
+exteriorSkyPhotoLoader.load(
+ 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Beautiful_moon_covered_by_clouds.jpg/1280px-Beautiful_moon_covered_by_clouds.jpg',
+ texture=>{texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());exteriorSkyPhotoMaterial.map=texture;exteriorSkyPhotoMaterial.needsUpdate=true;exteriorSkyPhoto.visible=true;},
+ undefined,
+ error=>console.warn('Photographic night sky unavailable; using the local cloud-sky fallback.',error)
+);
 scene.add(exterior);
 const exteriorArchitecture = new THREE.Group();
 exteriorArchitecture.name = 'Procedural glass-house fallback';
