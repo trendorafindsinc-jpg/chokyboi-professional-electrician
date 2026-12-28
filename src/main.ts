@@ -307,7 +307,7 @@ livingRoomObjects.forEach((object) => { object.visible = true; });
 const exterior = new THREE.Group();
 // Locally generated, layered cloud field: no remote sky request or extra loading delay.
 function createExteriorNightSky(): THREE.CanvasTexture {
- const width=1024,height=512,canvas=document.createElement('canvas');
+ const width=768,height=384,canvas=document.createElement('canvas');
  canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext('2d');
  if(!ctx)throw new Error('Night sky canvas could not be created.');
@@ -348,9 +348,10 @@ function createExteriorNightSky(): THREE.CanvasTexture {
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=THREE.RepeatWrapping;return texture;
 }
 exterior.name = 'Chokyboi exterior house';
+const exteriorNightTexture=createExteriorNightSky();
 const exteriorSky = new THREE.Mesh(
  new THREE.SphereGeometry(110,48,32),
- new THREE.MeshBasicMaterial({map:createExteriorNightSky(),side:THREE.BackSide,depthWrite:false,fog:false})
+ new THREE.MeshBasicMaterial({map:exteriorNightTexture,side:THREE.BackSide,depthWrite:false,fog:false})
 );
 exteriorSky.position.y=5;exteriorSky.renderOrder=-100;exterior.add(exteriorSky);
 scene.add(exterior);
@@ -865,7 +866,7 @@ if(journeyTrack){
   defaults:{ease:'none'},
   scrollTrigger:{
    trigger:'#room',start:'top top',end:'bottom bottom',
-   scrub:reducedMotion?true:(isMobile?.45:.6),invalidateOnRefresh:true,
+   scrub:reducedMotion?true:(isMobile ? 0.45 : 0.6),invalidateOnRefresh:true,
    onLeave:()=>setJourneyStep(journeyRooms.length),
    onLeaveBack:()=>setJourneyStep(-1)
   }
@@ -932,6 +933,7 @@ const renderInterval=window.innerWidth<760?1000/30:1000/60;
 const projectedHotspot=new THREE.Vector3();
 renderer.setAnimationLoop((time=0)=>{
  if(time-lastRenderedAt<renderInterval)return; lastRenderedAt=time;
+ if(isExterior)exteriorNightTexture.offset.x=(time*0.000002)%1;
  camera.position.copy(cameraTarget.position); camera.lookAt(lookTarget.position); camera.rotateY(orbit.yaw); camera.rotateX(orbit.pitch);
  if(!isExterior)for(const spot of hotspots){projectedHotspot.copy(spot.point).project(camera);const visible=projectedHotspot.z>-1&&projectedHotspot.z<1&&Math.abs(projectedHotspot.x)<1.18&&Math.abs(projectedHotspot.y)<1.14;spot.button.style.display=visible?'flex':'none';if(visible){spot.button.style.left=`${(projectedHotspot.x*.5+.5)*host!.clientWidth}px`;spot.button.style.top=`${(-projectedHotspot.y*.5+.5)*host!.clientHeight}px`;}}
  renderer.render(scene,camera);
