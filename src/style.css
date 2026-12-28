@@ -371,3 +371,19 @@ body { min-height:100svh; overscroll-behavior-y:contain; }
 .journey-cue { position:absolute; z-index:4; right:clamp(18px,3.5vw,56px); bottom:max(25px,env(safe-area-inset-bottom)); display:flex; align-items:center; gap:10px; color:rgba(255,255,255,.88); font:800 8px 'Manrope',sans-serif; letter-spacing:.17em; text-shadow:0 2px 12px rgba(0,0,0,.55); pointer-events:none; }
 .journey-cue span { display:grid; place-items:center; width:24px; height:24px; border:1px solid rgba(255,255,255,.5); border-radius:50%; font-size:13px; }
 @media(max-width:760px){.journey-cue{right:14px;bottom: max(18px,env(safe-area-inset-bottom));font-size:7px}.journey-cue span{width:22px;height:22px}}
+
+
+/* Compact push-to-talk control with clear microphone state and spoken feedback. */
+.voice-assistant{position:absolute;z-index:24;right:clamp(18px,3.5vw,56px);top:clamp(72px,10vh,104px);display:flex;align-items:center;gap:10px;max-width:min(310px,calc(100vw - 34px));color:#fff}
+.voice-mic{display:flex;flex:0 0 54px;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:54px;height:54px;border:1px solid rgba(167,226,255,.72);border-radius:50%;color:#fff;background:radial-gradient(circle at 35% 25%,rgba(255,255,255,.3),rgba(39,113,160,.65) 48%,rgba(10,24,47,.92));box-shadow:0 0 20px rgba(88,190,255,.25),inset 0 1px rgba(255,255,255,.3);cursor:pointer;backdrop-filter:blur(12px)}
+.voice-mic:disabled{opacity:.45;cursor:not-allowed}
+.voice-mic-icon{font-size:14px;line-height:1;text-shadow:0 0 9px #9fe7ff}
+.voice-mic-label{font:800 7px 'Manrope',sans-serif;letter-spacing:.12em}
+.voice-feedback{display:flex;flex-direction:column;gap:4px;min-width:0;padding:9px 12px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(8,17,31,.62);box-shadow:0 8px 24px rgba(0,0,0,.16);backdrop-filter:blur(14px)}
+.voice-status{font:800 7px 'Manrope',sans-serif;letter-spacing:.15em;color:#a8e9ff}
+.voice-message{max-width:210px;color:rgba(255,255,255,.86);font:500 9px/1.4 'DM Sans',sans-serif}
+.voice-assistant.is-listening .voice-mic{border-color:#b5ffd8;box-shadow:0 0 0 5px rgba(128,255,194,.12),0 0 26px rgba(128,255,194,.62);animation:voice-pulse 1.2s ease-in-out infinite}
+.voice-assistant.is-listening .voice-status{color:#a8ffd0}
+@keyframes voice-pulse{50%{transform:scale(1.06);box-shadow:0 0 0 9px rgba(128,255,194,.06),0 0 32px rgba(128,255,194,.8)}}
+@media(max-width:760px){.voice-assistant{top:max(72px,calc(env(safe-area-inset-top) + 62px));right:12px;gap:7px}.voice-mic{width:48px;height:48px;flex-basis:48px}.voice-feedback{padding:7px 9px}.voice-message{max-width:155px;font-size:8px}}
+@media(prefers-reduced-motion:reduce){.voice-assistant.is-listening .voice-mic{animation:none}}
