@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+gsap.registerPlugin(ScrollTrigger);
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 
@@ -305,11 +307,15 @@ livingRoomObjects.forEach((object) => { object.visible = true; });
 const exterior = new THREE.Group();
 exterior.name = 'Chokyboi exterior house';
 scene.add(exterior);
+const exteriorArchitecture = new THREE.Group();
+exteriorArchitecture.name = 'Procedural glass-house fallback';
+exterior.add(exteriorArchitecture);
+let useProceduralArchitecture = true;
 const exteriorTargets: THREE.Object3D[] = [];
 const exteriorMat = (color:string,roughness=.55,metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
 const facadeShade=exteriorMat('#b8b6ad',.68), darkTrim=exteriorMat('#26323a',.34,.38), exteriorStone=exteriorMat('#9b9b91',.82);
 function extBox(w:number,h:number,d:number,material:THREE.Material,x:number,y:number,z:number,hit=false):THREE.Mesh {
- const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material); mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; exterior.add(mesh); if(hit) exteriorTargets.push(mesh); return mesh;
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material); mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; (useProceduralArchitecture ? exteriorArchitecture : exterior).add(mesh); if(hit) exteriorTargets.push(mesh); return mesh;
 }
 function extSphere(radius:number,material:THREE.Material,x:number,y:number,z:number):THREE.Mesh {
  const mesh=new THREE.Mesh(new THREE.SphereGeometry(radius,18,14),material); mesh.position.set(x,y,z); mesh.scale.y=.62; exterior.add(mesh); return mesh;
@@ -345,6 +351,7 @@ extBox(5.4,.18,2.3,darkTrim,0,5.05,7.8,true);
 for(const x of [-2.35,2.35])extBox(.2,3.2,.2,darkTrim,x,3.55,7.95);
 extBox(5.1,.08,1.8,architecturalGlass,0,4.25,7.77,false);
 for(let i=0;i<4;i++)extBox(3.1,.12,.7,exteriorStone,0,.42+i*.13,8.1+i*.65,false);
+useProceduralArchitecture = false;
 extBox(28,.18,25,exteriorMat('#687c63',.95),0,-.18,0);extBox(3.5,.12,12,exteriorStone,0,.02,14.3);
 for(const x of [-11,-9,9,11]){extBox(.28,2.1,.28,exteriorMat('#624a37'),x,1,2);extSphere(1.45,exteriorMat('#526d57',.9),x,2.45,2);extSphere(1.1,exteriorMat('#67816a',.9),x+.45,3,2.15);}
 
@@ -382,9 +389,9 @@ for(const x of [-11,-9,9,11]){extBox(.28,2.1,.28,exteriorMat('#624a37'),x,1,2);e
 exterior.add(new THREE.HemisphereLight('#e9f3ff','#7a6b58',1.65));
 const outdoorKey=new THREE.DirectionalLight('#fff0d8',1.7);outdoorKey.position.set(-8,14,12);outdoorKey.castShadow=false;exterior.add(outdoorKey);
 
-// Load an openly licensed, real glass-house model; the detailed procedural house is the offline fallback.
+// Load the bundled CC0 Modern Villa model. Keep the landscaped arrival court as the scene around it.
 const exteriorSensorGroup=new THREE.Group(); exterior.add(exteriorSensorGroup);
-function setExteriorSensors(points:{x:number;y:number;z:number;side?:'left'|'right'}[]):void {
+function setExteriorSensors(points:{x:number;y:number;z:number;side?:'left'|'right';room:ViewKey}[]):void {
  exteriorSensorGroup.clear(); exteriorTargets.length=0;
  const hitMaterial=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:0,depthWrite:false});
  const ringMaterial=new THREE.MeshBasicMaterial({color:'#8deaff'});
@@ -392,25 +399,49 @@ function setExteriorSensors(points:{x:number;y:number;z:number;side?:'left'|'rig
  for(const point of points){
   const marker=new THREE.Group(); marker.position.set(point.x,point.y,point.z);
   if(point.side)marker.rotation.y=point.side==='left'?-Math.PI/2:Math.PI/2;
-  const hit=new THREE.Mesh(new THREE.SphereGeometry(.46,12,10),hitMaterial); hit.userData.exteriorSensor=true;
+  const hit=new THREE.Mesh(new THREE.SphereGeometry(.46,12,10),hitMaterial); hit.userData.exteriorSensor=true; hit.userData.room=point.room;
   const ring=new THREE.Mesh(new THREE.TorusGeometry(.23,.026,6,20),ringMaterial);
   const core=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),coreMaterial);
   marker.add(hit,ring,core); exteriorSensorGroup.add(marker); exteriorTargets.push(hit);
  }
 }
-setExteriorSensors([{x:-6.3,y:4.55,z:6.92},{x:0,y:1.95,z:7.12},{x:6.3,y:4.55,z:6.92},{x:0,y:7.65,z:6.92},{x:-8.5,y:3.55,z:0,side:'left'},{x:8.5,y:3.55,z:0,side:'right'}]);
-const proceduralExteriorObjects=[...exterior.children].filter(object=>object!==exteriorSensorGroup);
+setExteriorSensors([{x:-6.3,y:4.55,z:6.92,room:'kitchen'},{x:0,y:1.95,z:7.12,room:'overview'},{x:6.3,y:4.55,z:6.92,room:'bedroom'},{x:0,y:8.25,z:6.92,room:'lighting'},{x:-8.5,y:3.55,z:0,side:'left',room:'bathroom'},{x:8.5,y:3.55,z:0,side:'right',room:'utility'}]);
 const houseLoader=new GLTFLoader();
-houseLoader.load('https://grab3d.com/dl/glass-house/glass-house.glb',(gltf)=>{
- const model=gltf.scene; const originalBounds=new THREE.Box3().setFromObject(model); const originalSize=originalBounds.getSize(new THREE.Vector3());
- model.scale.setScalar(18/Math.max(originalSize.x,originalSize.z,.001)); model.updateMatrixWorld(true);
- const scaledBounds=new THREE.Box3().setFromObject(model); const center=scaledBounds.getCenter(new THREE.Vector3());
- model.position.x-=center.x; model.position.y-=scaledBounds.min.y; model.position.z-=center.z;
- model.traverse(object=>{if(object instanceof THREE.Mesh){object.castShadow=false;object.receiveShadow=false;const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>{if(material instanceof THREE.MeshPhysicalMaterial&&material.transmission>0){material.transmission=0;material.transparent=true;material.opacity=Math.min(material.opacity||.35,.48);material.depthWrite=false;material.needsUpdate=true;}});}});
- proceduralExteriorObjects.forEach(object=>{object.visible=false;}); exterior.add(model);
- const bounds=new THREE.Box3().setFromObject(model), size=bounds.getSize(new THREE.Vector3()), centerAfter=bounds.getCenter(new THREE.Vector3()), front=bounds.max.z+.18;
- setExteriorSensors([{x:centerAfter.x-size.x*.31,y:bounds.min.y+size.y*.66,z:front},{x:centerAfter.x,y:bounds.min.y+size.y*.34,z:front},{x:centerAfter.x+size.x*.31,y:bounds.min.y+size.y*.66,z:front},{x:centerAfter.x,y:bounds.min.y+size.y*.86,z:front},{x:bounds.min.x-.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'left'},{x:bounds.max.x+.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'right'}]);
-},undefined,()=>{/* Keep the custom glass residence available when the asset host is offline. */});
+houseLoader.load('/assets/modern-minimalist-villa.glb',(gltf)=>{
+ const model=gltf.scene;
+ const originalBounds=new THREE.Box3().setFromObject(model);
+ const originalSize=originalBounds.getSize(new THREE.Vector3());
+ model.scale.setScalar(18/Math.max(originalSize.x,originalSize.z,.001));
+ model.updateMatrixWorld(true);
+ const scaledBounds=new THREE.Box3().setFromObject(model);
+ const center=scaledBounds.getCenter(new THREE.Vector3());
+ model.position.set(-center.x,-scaledBounds.min.y,-center.z);
+ model.updateMatrixWorld(true);
+ model.name='Bundled CC0 Modern Villa';
+ model.traverse(object=>{
+  if(object instanceof THREE.Mesh){
+   object.castShadow=false; object.receiveShadow=false;
+   object.frustumCulled=true;
+  }
+ });
+ exteriorArchitecture.visible=false;
+ exterior.add(model);
+ const bounds=new THREE.Box3().setFromObject(model);
+ const size=bounds.getSize(new THREE.Vector3());
+ const centerAfter=bounds.getCenter(new THREE.Vector3());
+ const front=bounds.max.z+.2;
+ setExteriorSensors([
+  {x:bounds.min.x+size.x*.2,y:bounds.min.y+size.y*.7,z:front,room:'kitchen'},
+  {x:centerAfter.x,y:bounds.min.y+size.y*.28,z:front,room:'overview'},
+  {x:bounds.max.x-size.x*.2,y:bounds.min.y+size.y*.7,z:front,room:'bedroom'},
+  {x:centerAfter.x,y:bounds.max.y+.28,z:front,room:'lighting'},
+  {x:bounds.min.x-.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'left',room:'bathroom'},
+  {x:bounds.max.x+.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'right',room:'utility'}
+ ]);
+},undefined,(error)=>{
+ console.error('Bundled Modern Villa failed to load; using the procedural glass-house fallback.',error);
+ exteriorArchitecture.visible=true;
+});
 let isExterior=true;
 
 const cameraTarget = { position: new THREE.Vector3(0, 7.5, 29) };
@@ -707,23 +738,24 @@ roomSidebarToggle.setAttribute('aria-expanded','false'); roomSidebarToggle.inner
 roomSidebarToggle.hidden=true;
 host.append(roomSidebarToggle);
 const roomDock=document.querySelector<HTMLElement>('.room-dock');
-function enterHouse():void {
+function enterHouse(destination:ViewKey='overview'):void {
  if(!isExterior)return;
  isExterior=false;
  interiorObjects.forEach((object)=>{object.visible=true;});
  exterior.visible=true;
  hotspotsRoot!.style.display=''; orb.hidden=false; roomSidebarToggle.hidden=false;
  const dragHint=document.querySelector<HTMLElement>('.drag-hint'); if(dragHint)dragHint.style.display='';
- selectView('overview');
- // A two-stage camera dolly passes through the front entry; no per-mesh opacity animation.
+ selectView(destination);
+ const destinationView=views[destination];
+ // Pass through the entry, then move to the room selected by the exterior sensor.
  gsap.killTweensOf(cameraTarget.position); gsap.killTweensOf(lookTarget.position);
  cameraTarget.position.set(0,7.5,29); lookTarget.position.set(0,4.2,0);
- const duration=reducedMotion?0:(window.innerWidth<760?1.05:1.42);
+ const duration=reducedMotion?0:(window.innerWidth<760?1.5:1.9);
  const entry=gsap.timeline({onComplete:()=>{exterior.visible=false;syncRoomCircuitLights();}});
- entry.to(cameraTarget.position,{x:0,y:4.7,z:12.5,duration:duration*.46,ease:'power2.inOut'},0);
- entry.to(lookTarget.position,{x:0,y:3.6,z:1.2,duration:duration*.46,ease:'power2.inOut'},0);
- entry.to(cameraTarget.position,{x:0,y:3.35,z:8,duration:duration*.54,ease:'power2.out'},duration*.44);
- entry.to(lookTarget.position,{x:0,y:2.3,z:-2,duration:duration*.54,ease:'power2.out'},duration*.44);
+ entry.to(cameraTarget.position,{x:0,y:4.7,z:12.5,duration:duration*.4,ease:'power2.inOut'},0);
+ entry.to(lookTarget.position,{x:0,y:3.6,z:1.2,duration:duration*.4,ease:'power2.inOut'},0);
+ entry.to(cameraTarget.position,{x:destinationView.position[0],y:destinationView.position[1],z:destinationView.position[2],duration:duration*.6,ease:'power2.out'},duration*.4);
+ entry.to(lookTarget.position,{x:destinationView.target[0],y:destinationView.target[1],z:destinationView.target[2],duration:duration*.6,ease:'power2.out'},duration*.4);
 }
 roomSidebarToggle.addEventListener('click',()=>{
   const open=roomDock?.classList.toggle('is-open') ?? false;
@@ -734,6 +766,71 @@ roomDock?.querySelectorAll<HTMLButtonElement>('[data-room]').forEach(button=>but
   roomDock.classList.remove('is-open'); roomSidebarToggle.classList.remove('is-open');
   roomSidebarToggle.setAttribute('aria-expanded','false');
 }));
+
+
+/* Scroll-driven architectural journey: the pinned 3D scene follows the visitor's scroll. */
+const journeyRooms: {key:ViewKey;label:string}[] = [
+ {key:'overview',label:'LIVING ROOM'},
+ {key:'bedroom',label:'BEDROOM'},
+ {key:'kitchen',label:'KITCHEN'},
+ {key:'bathroom',label:'BATHROOM'},
+ {key:'utility',label:'POWER ROOM'},
+ {key:'lighting',label:'LIGHTING DESIGN'}
+];
+const journeyTrack=document.querySelector<HTMLElement>('#journey-scroll');
+let currentJourneyStep=-1;
+const journeyProgressFill=document.querySelector<HTMLElement>('.journey-progress i');
+const journeyCue=document.querySelector<HTMLElement>('.journey-cue');
+function paintJourneyRoom(key:ViewKey):void {
+ const item=views[key];
+ content!.innerHTML=`<p class="content-eyebrow">${item.eyebrow}</p><h1 data-showcase-title aria-live="off">${item.title.replace('\\n','<br>')}</h1><p class="content-copy">${item.copy}</p><div class="content-actions"><a class="primary-action" href="${WA}" target="_blank" rel="noreferrer">Ask Chokyboi about this <span aria-hidden="true">↗</span></a><span class="response-note"><i></i> SCROLL TO EXPLORE</span></div>`;
+ activeRoomKey=roomForView(key);
+ updateOrbMenu();
+ syncRoomCircuitLights();
+ syncRoomAtmosphere();
+ document.querySelectorAll<HTMLButtonElement>('[data-room]').forEach(button=>button.classList.toggle('is-active',button.dataset.room===key));
+}
+function setJourneyStep(step:number):void {
+ if(step===currentJourneyStep)return;
+ currentJourneyStep=step;
+ if(step<0){
+  isExterior=true; exterior.visible=true;
+  interiorObjects.forEach(object=>{object.visible=false;});
+  hotspotsRoot!.style.display='none'; orb.hidden=true; roomSidebarToggle.hidden=true;
+  content!.innerHTML='<p class="content-eyebrow">CHOKYBOI / THE ELECTRICAL HOME</p><h1 data-showcase-title>A home wired for the way you live.</h1><p class="content-copy">A considered glass residence. Scroll to step inside and explore the electrical work room by room.</p><div class="content-actions"><span class="response-note"><i></i> SCROLL TO ENTER</span></div>';
+  setShowcasePhrases(['A home wired for the way you live.','Thoughtful spaces. Carefully powered.','Scroll to explore every room.']);
+  return;
+ }
+ isExterior=false; exterior.visible=false;
+ interiorObjects.forEach(object=>{object.visible=true;});
+ hotspotsRoot!.style.display='';
+ orb.hidden=false; roomSidebarToggle.hidden=false;
+ const key=journeyRooms[step-1].key;
+ paintJourneyRoom(key);
+}
+if(journeyTrack){
+ gsap.set(cameraTarget.position,{x:0,y:7.5,z:29});
+ gsap.set(lookTarget.position,{x:0,y:4.2,z:0});
+ const journeyTimeline=gsap.timeline({
+  defaults:{ease:'none'},
+  scrollTrigger:{trigger:'#room',start:'top top',end:'bottom bottom',scrub:reducedMotion?false:1,invalidateOnRefresh:true}
+ });
+ const journeyStops=[{position:[0,3.35,8],target:[0,2.3,-2]},{position:[18,3.45,9.8],target:[18,2.25,-.35]},{position:[-18,3.25,8],target:[-18,2.2,-1]},{position:[0,3.25,-10],target:[0,2.2,-19]},{position:[18,3.25,-10],target:[18,2.2,-19]},{position:[0,3.1,7.1],target:[0,4.9,0]}] as const;
+ journeyStops.forEach((stop,index)=>{
+  journeyTimeline.to(cameraTarget.position,{x:stop.position[0],y:stop.position[1],z:stop.position[2],duration:1},index);
+  journeyTimeline.to(lookTarget.position,{x:stop.target[0],y:stop.target[1],z:stop.target[2],duration:1},index);
+ });
+ journeyTimeline.eventCallback('onUpdate',()=>{
+  const progress=journeyTimeline.progress();
+  if(journeyProgressFill)journeyProgressFill.style.transform=`scaleX(${progress})`;
+  if(journeyCue)journeyCue.innerHTML=progress>.985?'JOURNEY COMPLETE <span>✓</span>':progress<.025?'SCROLL TO ENTER <span>↓</span>':`SCROLL THROUGH THE HOME <span>↓</span>`;
+  const step=Math.min(journeyRooms.length,Math.floor(progress*journeyRooms.length+0.00001));
+  setJourneyStep(progress<.025?-1:step);
+ });
+ ScrollTrigger.create({trigger:'#room',start:'top top',end:'bottom bottom',onLeave:()=>setJourneyStep(journeyRooms.length),onEnterBack:()=>setJourneyStep(0)});
+ setJourneyStep(-1);
+ ScrollTrigger.refresh();
+}
 
 const allOffButton = document.querySelector<HTMLButtonElement>('#all-off');
 allOffButton?.addEventListener('click', () => { for (const circuit of circuitMap.values()) { circuit.on = false; animateCircuit(circuit); updateCircuitButton(circuit); } allOffButton.classList.add('is-active'); allOffButton.setAttribute('aria-pressed', 'true'); gsap.fromTo(allOffButton, { scale: .96, y: 1 }, { scale: 1, y: 0, duration: reducedMotion ? 0 : .38, ease: 'back.out(1.7)', overwrite: 'auto' }); syncRoomAtmosphere(); showNightOverview(); });
@@ -752,7 +849,8 @@ renderer.domElement.addEventListener('pointerup', (event) => {
     exteriorPointer.x=((event.clientX-rect.left)/rect.width)*2-1;
     exteriorPointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
     exteriorRaycaster.setFromCamera(exteriorPointer,camera);
-    if(exteriorRaycaster.intersectObjects(exteriorTargets,false).length)enterHouse();
+    const sensorHit=exteriorRaycaster.intersectObjects(exteriorTargets,false)[0]?.object;
+    if(sensorHit)enterHouse((sensorHit.userData.room as ViewKey|undefined)??'overview');
   }
   if(moved<8&&!isExterior&&interactiveSwitches.length){
     const rect = renderer.domElement.getBoundingClientRect();
