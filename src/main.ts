@@ -819,13 +819,13 @@ if(journeyTrack){
   journeyTimeline.to(cameraTarget.position,{x:stop.position[0],y:stop.position[1],z:stop.position[2],duration:1},index);
   journeyTimeline.to(lookTarget.position,{x:stop.target[0],y:stop.target[1],z:stop.target[2],duration:1},index);
  });
- journeyTimeline.scrollTrigger?.animation?.eventCallback?.('onUpdate',()=>{});
  journeyTimeline.eventCallback('onUpdate',()=>{
   const progress=journeyTimeline.progress();
   const step=Math.min(journeyRooms.length,Math.floor(progress*journeyRooms.length+0.00001));
   setJourneyStep(progress<.025?-1:step);
  });
  ScrollTrigger.create({trigger:'#room',start:'top top',end:'bottom bottom',onLeave:()=>setJourneyStep(journeyRooms.length),onEnterBack:()=>setJourneyStep(0)});
+ setJourneyStep(-1);
  ScrollTrigger.refresh();
 }
 
