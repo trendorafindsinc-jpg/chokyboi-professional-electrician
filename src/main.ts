@@ -792,6 +792,116 @@ orbButton.addEventListener('pointermove', (event) => {
 orbButton.addEventListener('pointerup',()=>{orbDrag=null; window.setTimeout(()=>orb.classList.remove('is-dragging'),80);});
 orbButton.addEventListener('pointercancel',()=>{orbDrag=null; orb.classList.remove('is-dragging');});
 
+// Push-to-talk voice assistant for the virtual smart home.
+// It controls the existing Three.js circuits only; it never switches the TV off.
+type VoiceRecognition = {
+ lang: string; interimResults: boolean; maxAlternatives: number;
+ onstart: (() => void) | null; onend: (() => void) | null;
+ onerror: ((event: { error: string }) => void) | null;
+ onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+ start(): void; stop(): void;
+};
+type VoiceWindow = Window & {
+ SpeechRecognition?: new () => VoiceRecognition;
+ webkitSpeechRecognition?: new () => VoiceRecognition;
+};
+const voiceAssistant = document.createElement('div');
+voiceAssistant.className = 'voice-assistant';
+voiceAssistant.innerHTML = '<button class="voice-mic" type="button" aria-label="Start voice control"><span class="voice-mic-icon">●</span><span class="voice-mic-label">VOICE</span></button><div class="voice-feedback" aria-live="polite"><b class="voice-status">VOICE CONTROL</b><span class="voice-message">Tap and say “turn on the bedroom lights”.</span></div>';
+host.append(voiceAssistant);
+const voiceButton = voiceAssistant.querySelector<HTMLButtonElement>('.voice-mic')!;
+const voiceStatus = voiceAssistant.querySelector<HTMLElement>('.voice-status')!;
+const voiceMessage = voiceAssistant.querySelector<HTMLElement>('.voice-message')!;
+const Recognition = (window as VoiceWindow).SpeechRecognition || (window as VoiceWindow).webkitSpeechRecognition;
+let voiceRecognition: VoiceRecognition | null = null;
+let voiceListening = false;
+function speakVoiceReply(message: string): void {
+ voiceMessage.textContent = message;
+ if ('speechSynthesis' in window) {
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(message);
+  utterance.lang = 'en-NG'; utterance.rate = .96; utterance.pitch = 1;
+  window.speechSynthesis.speak(utterance);
+ }
+}
+function roomCircuitsForVoice(room: string): Circuit[] {
+ const all = [...circuitMap.values()];
+ const groups: Record<string,string[]> = {
+  living: ['Cove','Wall accents','Pendant','Media wall','Chandelier','Sconces','Step lights','Floor lamp'],
+  bedroom: ['Bedroom ceiling','Bedside lamps','Bedroom cove','Wardrobe lights'],
+  kitchen: ['Kitchen ceiling','Worktop lights','Island pendants','Cabinet glow'],
+  bathroom: ['Bathroom'],
+  utility: ['Power room']
+ };
+ return all.filter(item => (groups[room] || []).includes(item.name));
+}
+function runVoiceCommand(raw: string): void {
+ const command = raw.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+ const wantsOff = /\b(off|switch off|turn off|shut down|extinguish)\b/.test(command);
+ const wantsOn = /\b(on|switch on|turn on|light up|activate)\b/.test(command);
+ if (!wantsOff && !wantsOn) { speakVoiceReply('I heard ' + raw + '. Please say turn on or turn off, followed by a room or light.'); return; }
+ if (/\b(tv|television)\b/.test(command) && wantsOff && !/\b(tv light|television light|media wall)\b/.test(command)) {
+  speakVoiceReply('The television stays on. I can control its ambient media wall lighting instead.');
+  return;
+ }
+ const room = /\b(bedroom|bed room)\b/.test(command) ? 'bedroom'
+  : /\b(kitchen)\b/.test(command) ? 'kitchen'
+  : /\b(bathroom|bath room)\b/.test(command) ? 'bathroom'
+  : /\b(power room|utility room|inverter room)\b/.test(command) ? 'utility'
+  : /\b(living room|sitting room|lounge)\b/.test(command) ? 'living' : '';
+ const allLights = /\b(all lights|every light|whole house|entire house)\b/.test(command);
+ if (allLights) {
+  circuitMap.forEach(item => { item.on = wantsOn; animateCircuit(item); updateCircuitButton(item); });
+  updateOrbMenu(); syncRoomAtmosphere();
+  speakVoiceReply(wantsOn ? 'All house lighting circuits are on.' : 'All house lighting circuits are off. The television remains on.');
+  return;
+ }
+ const source = room ? roomCircuitsForVoice(room) : circuitsForRoom();
+ if (!source.length) { speakVoiceReply('I cannot find lighting circuits for that room yet.'); return; }
+ const targetText = command.replace(/\b(turn|switch|the|light|lights|please|on|off|up|down|activate|shut|extinguish)\b/g,' ').replace(/\s+/g,' ').trim();
+ let target: Circuit | undefined;
+ if (/\b(tv light|television light|media wall|tv backlight)\b/.test(command)) target = circuitMap.get('Media wall');
+ else if (/\b(chandelier)\b/.test(command)) target = source.find(item => item.name === 'Chandelier');
+ else if (/\b(cove)\b/.test(command)) target = source.find(item => /cove/i.test(item.name));
+ else if (/\b(bedside|reading lamp)\b/.test(command)) target = source.find(item => item.name === 'Bedside lamps');
+ else if (/\b(worktop|counter)\b/.test(command)) target = source.find(item => item.name === 'Worktop lights');
+ else if (/\b(cabinet)\b/.test(command)) target = source.find(item => item.name === 'Cabinet glow');
+ else if (/\b(pendant)\b/.test(command)) target = source.find(item => /pendant/i.test(item.name));
+ else if (/\b(wardrobe)\b/.test(command)) target = source.find(item => item.name === 'Wardrobe lights');
+ else if (/\b(floor lamp)\b/.test(command)) target = source.find(item => item.name === 'Floor lamp');
+ else if (/\b(wall|sconce|accent)\b/.test(command)) target = source.find(item => /wall accents|sconces/i.test(item.name));
+ if (target && !source.includes(target) && target.name !== 'Media wall') target = undefined;
+ if (target) {
+  target.on = wantsOn; animateCircuit(target); updateCircuitButton(target); updateOrbMenu(); syncRoomAtmosphere();
+  speakVoiceReply(target.name + ' lights are now ' + (wantsOn ? 'on.' : 'off.'));
+  return;
+ }
+ source.forEach(item => { item.on = wantsOn; animateCircuit(item); updateCircuitButton(item); });
+ updateOrbMenu(); syncRoomAtmosphere();
+ const roomLabel = room || (activeRoomKey === 'overview' ? 'living room' : activeRoomKey);
+ speakVoiceReply('The ' + roomLabel + ' lights are now ' + (wantsOn ? 'on.' : 'off.'));
+}
+if (!Recognition) {
+ voiceStatus.textContent = 'VOICE UNAVAILABLE';
+ voiceMessage.textContent = 'Voice input is not supported in this browser. Use the lighting switches or try a supported Chrome browser.';
+ voiceButton.disabled = true;
+ voiceButton.setAttribute('aria-label','Voice input unavailable');
+} else {
+ voiceRecognition = new Recognition();
+ voiceRecognition.lang = 'en-NG'; voiceRecognition.interimResults = false; voiceRecognition.maxAlternatives = 1;
+ voiceRecognition.onstart = () => { voiceListening = true; voiceAssistant.classList.add('is-listening'); voiceStatus.textContent = 'LISTENING'; voiceMessage.textContent = 'Speak your lighting command…'; voiceButton.setAttribute('aria-label','Stop voice control'); };
+ voiceRecognition.onend = () => { voiceListening = false; voiceAssistant.classList.remove('is-listening'); voiceStatus.textContent = 'VOICE CONTROL'; voiceButton.setAttribute('aria-label','Start voice control'); };
+ voiceRecognition.onerror = event => { speakVoiceReply(event.error === 'not-allowed' ? 'Microphone permission was blocked. Allow microphone access in your browser settings.' : 'I could not hear that clearly. Tap the microphone and try again.'); };
+ voiceRecognition.onresult = event => { const heard = event.results[0]?.[0]?.transcript || ''; voiceStatus.textContent = 'I HEARD'; voiceMessage.textContent = '“' + heard + '”'; if (heard) runVoiceCommand(heard); };
+ voiceButton.addEventListener('click', () => {
+  if (!voiceRecognition) return;
+  if (voiceListening) { voiceRecognition.stop(); return; }
+  try { window.speechSynthesis?.cancel(); voiceRecognition.start(); }
+  catch { speakVoiceReply('Voice control could not start. Please try again.'); }
+ });
+}
+
+
 // Room navigation is tucked behind one small sidebar handle.
 const roomSidebarToggle=document.createElement('button');
 roomSidebarToggle.className='room-sidebar-toggle'; roomSidebarToggle.type='button';
