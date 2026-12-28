@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { gsap } from 'gsap';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 
 type ViewKey = 'overview' | 'wiring' | 'repairs' | 'solar' | 'installations' | 'contact' | 'lighting' | 'bedroom' | 'kitchen' | 'bathroom' | 'utility';
@@ -382,35 +381,17 @@ for(const x of [-11,-9,9,11]){extBox(.28,2.1,.28,exteriorMat('#624a37'),x,1,2);e
 exterior.add(new THREE.HemisphereLight('#e9f3ff','#7a6b58',1.65));
 const outdoorKey=new THREE.DirectionalLight('#fff0d8',1.7);outdoorKey.position.set(-8,14,12);outdoorKey.castShadow=false;exterior.add(outdoorKey);
 
-// Load an openly licensed, real glass-house model; the detailed procedural house is the offline fallback.
-const exteriorSensorGroup=new THREE.Group(); exterior.add(exteriorSensorGroup);
-function setExteriorSensors(points:{x:number;y:number;z:number;side?:'left'|'right'}[]):void {
- exteriorSensorGroup.clear(); exteriorTargets.length=0;
- const hitMaterial=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:0,depthWrite:false});
- const ringMaterial=new THREE.MeshBasicMaterial({color:'#8deaff'});
- const coreMaterial=new THREE.MeshBasicMaterial({color:'#d9fbff'});
- for(const point of points){
-  const marker=new THREE.Group(); marker.position.set(point.x,point.y,point.z);
-  if(point.side)marker.rotation.y=point.side==='left'?-Math.PI/2:Math.PI/2;
-  const hit=new THREE.Mesh(new THREE.SphereGeometry(.46,12,10),hitMaterial); hit.userData.exteriorSensor=true;
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(.23,.026,6,20),ringMaterial);
-  const core=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),coreMaterial);
-  marker.add(hit,ring,core); exteriorSensorGroup.add(marker); exteriorTargets.push(hit);
- }
-}
-setExteriorSensors([{x:-6.3,y:4.55,z:6.92},{x:0,y:1.95,z:7.12},{x:6.3,y:4.55,z:6.92},{x:0,y:7.65,z:6.92},{x:-8.5,y:3.55,z:0,side:'left'},{x:8.5,y:3.55,z:0,side:'right'}]);
-const proceduralExteriorObjects=[...exterior.children].filter(object=>object!==exteriorSensorGroup);
-const houseLoader=new GLTFLoader();
-houseLoader.load('https://grab3d.com/dl/glass-house/glass-house.glb',(gltf)=>{
- const model=gltf.scene; const originalBounds=new THREE.Box3().setFromObject(model); const originalSize=originalBounds.getSize(new THREE.Vector3());
- model.scale.setScalar(18/Math.max(originalSize.x,originalSize.z,.001)); model.updateMatrixWorld(true);
- const scaledBounds=new THREE.Box3().setFromObject(model); const center=scaledBounds.getCenter(new THREE.Vector3());
- model.position.x-=center.x; model.position.y-=scaledBounds.min.y; model.position.z-=center.z;
- model.traverse(object=>{if(object instanceof THREE.Mesh){object.castShadow=false;object.receiveShadow=false;const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>{if(material instanceof THREE.MeshPhysicalMaterial&&material.transmission>0){material.transmission=0;material.transparent=true;material.opacity=Math.min(material.opacity||.35,.48);material.depthWrite=false;material.needsUpdate=true;}});}});
- proceduralExteriorObjects.forEach(object=>{object.visible=false;}); exterior.add(model);
- const bounds=new THREE.Box3().setFromObject(model), size=bounds.getSize(new THREE.Vector3()), centerAfter=bounds.getCenter(new THREE.Vector3()), front=bounds.max.z+.18;
- setExteriorSensors([{x:centerAfter.x-size.x*.31,y:bounds.min.y+size.y*.66,z:front},{x:centerAfter.x,y:bounds.min.y+size.y*.34,z:front},{x:centerAfter.x+size.x*.31,y:bounds.min.y+size.y*.66,z:front},{x:centerAfter.x,y:bounds.min.y+size.y*.86,z:front},{x:bounds.min.x-.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'left'},{x:bounds.max.x+.16,y:bounds.min.y+size.y*.55,z:centerAfter.z,side:'right'}]);
-},undefined,()=>{/* Keep the custom glass residence available when the asset host is offline. */});
+// Keep the locally modelled glass residence as the authoritative exterior.
+// No unverified remote asset can replace it or change geometry between visits.
+const exteriorSensorDefinitions: {x:number;y:number;z:number;view:ViewKey;side?:'left'|'right'}[] = [
+ {x:-6.3,y:4.55,z:6.92,view:'kitchen'},
+ {x:0,y:1.95,z:7.12,view:'overview'},
+ {x:6.3,y:4.55,z:6.92,view:'bedroom'},
+ {x:0,y:7.65,z:6.92,view:'lighting'},
+ {x:-8.5,y:3.55,z:0,side:'left',view:'bathroom'},
+ {x:8.5,y:3.55,z:0,side:'right',view:'utility'}
+];
+setExteriorSensors(exteriorSensorDefinitions);
 let isExterior=true;
 
 const cameraTarget = { position: new THREE.Vector3(0, 7.5, 29) };
@@ -707,7 +688,7 @@ roomSidebarToggle.setAttribute('aria-expanded','false'); roomSidebarToggle.inner
 roomSidebarToggle.hidden=true;
 host.append(roomSidebarToggle);
 const roomDock=document.querySelector<HTMLElement>('.room-dock');
-function enterHouse():void {
+function enterHouse(destination:ViewKey='overview'):void {
  if(!isExterior)return;
  isExterior=false;
  interiorObjects.forEach((object)=>{object.visible=true;});
@@ -719,7 +700,7 @@ function enterHouse():void {
  gsap.killTweensOf(cameraTarget.position); gsap.killTweensOf(lookTarget.position);
  cameraTarget.position.set(0,7.5,29); lookTarget.position.set(0,4.2,0);
  const duration=reducedMotion?0:(window.innerWidth<760?1.05:1.42);
- const entry=gsap.timeline({onComplete:()=>{exterior.visible=false;syncRoomCircuitLights();}});
+ const entry=gsap.timeline({onComplete:()=>{exterior.visible=false;syncRoomCircuitLights();if(destination!=='overview')selectView(destination);}});
  entry.to(cameraTarget.position,{x:0,y:4.7,z:12.5,duration:duration*.46,ease:'power2.inOut'},0);
  entry.to(lookTarget.position,{x:0,y:3.6,z:1.2,duration:duration*.46,ease:'power2.inOut'},0);
  entry.to(cameraTarget.position,{x:0,y:3.35,z:8,duration:duration*.54,ease:'power2.out'},duration*.44);
@@ -752,7 +733,7 @@ renderer.domElement.addEventListener('pointerup', (event) => {
     exteriorPointer.x=((event.clientX-rect.left)/rect.width)*2-1;
     exteriorPointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
     exteriorRaycaster.setFromCamera(exteriorPointer,camera);
-    if(exteriorRaycaster.intersectObjects(exteriorTargets,false).length)enterHouse();
+    const exteriorHit=exteriorRaycaster.intersectObjects(exteriorTargets,false)[0]; if(exteriorHit){const destination=exteriorHit.object.userData.view as ViewKey|undefined;enterHouse(destination??'overview');}
   }
   if(moved<8&&!isExterior&&interactiveSwitches.length){
     const rect = renderer.domElement.getBoundingClientRect();
