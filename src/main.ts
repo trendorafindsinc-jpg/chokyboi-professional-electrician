@@ -137,14 +137,36 @@ for (const side of [-1,1]) {
 const lampX = 3.9, lampZ = 2.75; const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(.28, .33, .06, 24), chandelierMetal); lampBase.position.set(lampX, .05, lampZ); scene.add(lampBase); const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(.025, .035, 2.05, 12), chandelierMetal); lampStem.position.set(lampX, 1.08, lampZ); scene.add(lampStem); const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(.37, .24, .45, 32, 1, true), mat('#e8ddcb', .34, 0, { emissive: '#ffd18d', emissiveIntensity: .5, side: THREE.DoubleSide })); lampShade.position.set(lampX, 2.15, lampZ); scene.add(lampShade); floorLampCircuit.meshes.push(lampShade);
 
 
-// TV with an aluminium unibody frame, calibrated art display and a separate acoustic bar.
+// One television only: a single flush display plane with its own broadcast-style picture.
 const tvFrame = rounded(3.64, 2.1, .13, .09, charcoal, 0, 2.55, -5.49, 6); tvFrame.castShadow = true;
-const tvScreen = rounded(3.44, 1.9, .022, .055, mat('#12151c', .2), 0, 2.55, -5.405, 5); tvScreen.castShadow = false;
-const screenTexture = new THREE.TextureLoader().load('/assets/chokyboi-interior.png'); screenTexture.colorSpace = THREE.SRGBColorSpace; screenTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+const tvScreen = rounded(3.44, 1.9, .022, .055, mat('#080d16', .18), 0, 2.55, -5.405, 5); tvScreen.castShadow = false;
+// Draw the programme directly onto a canvas. This avoids using an interior photograph
+// as screen content (which can create the visual illusion of a television inside a TV).
+const tvCanvas = document.createElement('canvas'); tvCanvas.width = 1280; tvCanvas.height = 720;
+const tvCtx = tvCanvas.getContext('2d');
+if (!tvCtx) throw new Error('TV display could not be created.');
+const tvSky = tvCtx.createLinearGradient(0, 0, 0, 720);
+tvSky.addColorStop(0, '#07172c'); tvSky.addColorStop(.48, '#17607a'); tvSky.addColorStop(1, '#f0a66b');
+tvCtx.fillStyle = tvSky; tvCtx.fillRect(0, 0, 1280, 720);
+const sunGlow = tvCtx.createRadialGradient(850, 330, 12, 850, 330, 360);
+sunGlow.addColorStop(0, 'rgba(255,224,169,.95)'); sunGlow.addColorStop(1, 'rgba(255,190,120,0)');
+tvCtx.fillStyle = sunGlow; tvCtx.fillRect(420, 0, 860, 720);
+tvCtx.fillStyle = '#102b42'; tvCtx.beginPath(); tvCtx.moveTo(0, 510); tvCtx.lineTo(190, 330); tvCtx.lineTo(370, 475); tvCtx.lineTo(590, 270); tvCtx.lineTo(850, 500); tvCtx.lineTo(1050, 350); tvCtx.lineTo(1280, 485); tvCtx.lineTo(1280, 720); tvCtx.lineTo(0, 720); tvCtx.closePath(); tvCtx.fill();
+tvCtx.fillStyle = '#0a2438'; tvCtx.beginPath(); tvCtx.moveTo(0, 590); tvCtx.quadraticCurveTo(340, 520, 650, 610); tvCtx.quadraticCurveTo(970, 690, 1280, 565); tvCtx.lineTo(1280, 720); tvCtx.lineTo(0, 720); tvCtx.closePath(); tvCtx.fill();
+const tvWater = tvCtx.createLinearGradient(0, 570, 0, 720); tvWater.addColorStop(0, 'rgba(66,155,171,.65)'); tvWater.addColorStop(1, 'rgba(5,24,42,.95)');
+tvCtx.fillStyle = tvWater; tvCtx.fillRect(0, 570, 1280, 150);
+tvCtx.globalAlpha = .42; tvCtx.strokeStyle = '#d8e8e8'; tvCtx.lineWidth = 3;
+for (let y = 610; y < 700; y += 17) { tvCtx.beginPath(); tvCtx.moveTo(510 + (y % 31), y); tvCtx.lineTo(1190, y); tvCtx.stroke(); }
+tvCtx.globalAlpha = 1;
+tvCtx.fillStyle = 'rgba(4,15,27,.55)'; tvCtx.fillRect(48, 48, 250, 54);
+tvCtx.fillStyle = '#fff'; tvCtx.font = '600 25px Arial, sans-serif'; tvCtx.fillText('LIVE  ·  HOME CINEMA', 68, 83);
+tvCtx.fillStyle = '#f5c77e'; tvCtx.beginPath(); tvCtx.arc(1178, 77, 9, 0, Math.PI * 2); tvCtx.fill();
+const screenTexture = new THREE.CanvasTexture(tvCanvas); screenTexture.colorSpace = THREE.SRGBColorSpace; screenTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
 const screenMaterial = new THREE.MeshBasicMaterial({ map: screenTexture, toneMapped: false }); const screen = new THREE.Mesh(new THREE.PlaneGeometry(3.36, 1.89), screenMaterial); screen.position.set(0, 2.55, -5.388); scene.add(screen); media.meshes.push(screen);
 box(3.45, .025, .045, brass, 0, 1.56, -5.365, false); rounded(2.25, .16, .13, .06, charcoal, 0, 1.19, -5.29, 5);
 for (let i = -13; i <= 13; i++) { const hole = new THREE.Mesh(new THREE.CircleGeometry(.012, 8), metal); hole.position.set(i * .075, 1.19, -5.218); scene.add(hole); }
-const led = new THREE.Mesh(new THREE.SphereGeometry(.018, 12, 8), new THREE.MeshBasicMaterial({ color: '#ff684e' })); led.position.set(1.61, 1.62, -5.34); scene.add(led);
+// Blue status light confirms the television is powered on.
+const led = new THREE.Mesh(new THREE.SphereGeometry(.018, 12, 8), new THREE.MeshBasicMaterial({ color: '#55d7ff' })); led.position.set(1.61, 1.62, -5.34); scene.add(led);
 box(4.8, .32, .58, mat('#e4dfd4', .24, .08), 0, .38, -5.25);
 for (const x of [-2.35, 2.35]) { box(.55, .04, .28, brass, x, 1.08, -5.5, false); for (let y = 1.45; y < 5.25; y += .87) box(.56, .045, .33, walnut, x, y, -5.5); }
 
