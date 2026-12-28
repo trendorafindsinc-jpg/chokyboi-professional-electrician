@@ -34,8 +34,8 @@ if (!host || !content || !switchRoot || !hotspotsRoot) throw new Error('Portfoli
 
 const scene = new THREE.Scene();
 const daySkyColor = new THREE.Color('#c2c7d0'); const nightSkyColor = new THREE.Color('#09111d'); const currentSkyColor = daySkyColor.clone();
-scene.background = new THREE.Color('#bfc4d0');
-scene.fog = new THREE.Fog('#bfc4d0', 20, 42);
+scene.background = new THREE.Color('#07101f');
+scene.fog = new THREE.Fog('#07101f', 20, 42);
 const camera = new THREE.PerspectiveCamera(50, 1, .1, 70);
 const isMobile = window.matchMedia('(max-width: 760px)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, alpha: false, powerPreference: 'high-performance' });
@@ -305,7 +305,67 @@ const interiorObjects = [...scene.children];
 interiorObjects.forEach((object) => { object.visible = false; });
 livingRoomObjects.forEach((object) => { object.visible = true; });
 const exterior = new THREE.Group();
+// Locally generated, layered cloud field: no remote sky request or extra loading delay.
+function createExteriorNightSky(): THREE.CanvasTexture {
+ const width=768,height=384,canvas=document.createElement('canvas');
+ canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext('2d');
+ if(!ctx)throw new Error('Night sky canvas could not be created.');
+ const image=ctx.createImageData(width,height),data=image.data;
+ const smooth=(a:number,b:number,v:number)=>{const t=THREE.MathUtils.clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
+ const hash=(x:number,y:number)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
+ const noise=(u:number,v:number,sx:number,sy:number)=>{
+  const gx=u*sx,gy=v*sy,x0=Math.floor(gx),y0=Math.floor(gy),tx=gx-x0,ty=gy-y0;
+  const fx=tx*tx*(3-2*tx),fy=ty*ty*(3-2*ty);
+  const x1=(x0+1)%sx;
+  const a=hash(x0,y0)*(1-fx)+hash(x1,y0)*fx;
+  const b=hash(x0,y0+1)*(1-fx)+hash(x1,y0+1)*fx;
+  return a*(1-fy)+b*fy;
+ };
+ for(let y=0;y<height;y++){
+  const v=y/(height-1),horizon=Math.pow(v,1.25);
+  for(let x=0;x<width;x++){
+   const u=x/(width-1);
+   const broad=noise(u,v,5,3),middle=noise(u,v,11,6),fine=noise(u,v,23,12);
+   const density=broad*.57+middle*.29+fine*.14;
+   const cloud=smooth(.53,.72,density)*(.68+.32*(1-v));
+   const baseR=4+(24-4)*horizon,baseG=9+(39-9)*horizon,baseB=23+(65-23)*horizon;
+   const cloudR=105+(145-105)*(1-v),cloudG=124+(158-124)*(1-v),cloudB=153+(187-153)*(1-v);
+   const blend=cloud*.78,offset=(y*width+x)*4;
+   data[offset]=baseR*(1-blend)+cloudR*blend;
+   data[offset+1]=baseG*(1-blend)+cloudG*blend;
+   data[offset+2]=baseB*(1-blend)+cloudB*blend;
+   data[offset+3]=255;
+  }
+ }
+ ctx.putImageData(image,0,0);
+ const moonGlow=ctx.createRadialGradient(width*.79,height*.2,2,width*.79,height*.2,112);
+ moonGlow.addColorStop(0,'rgba(195,211,235,.22)');moonGlow.addColorStop(1,'rgba(110,145,190,0)');
+ ctx.fillStyle=moonGlow;ctx.fillRect(width*.79-112,height*.2-112,224,224);
+ ctx.fillStyle='#e7edf4';ctx.beginPath();ctx.arc(width*.79,height*.2,17,0,Math.PI*2);ctx.fill();
+ let seed=73;const random=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};
+ for(let i=0;i<260;i++){const x=random()*width,y=random()*height*.68,r=.45+random()*1.1,a=.25+random()*.6;ctx.fillStyle=`rgba(225,235,249,${a})`;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=THREE.RepeatWrapping;return texture;
+}
 exterior.name = 'Chokyboi exterior house';
+const exteriorNightTexture=createExteriorNightSky();
+const exteriorSky = new THREE.Mesh(
+ new THREE.SphereGeometry(110,48,32),
+ new THREE.MeshBasicMaterial({map:exteriorNightTexture,side:THREE.BackSide,depthWrite:false,fog:false})
+);
+exteriorSky.position.y=5;exteriorSky.renderOrder=-100;exterior.add(exteriorSky);
+// A real CC0 moon-and-cloud photograph sits behind the villa; the generated sky remains as an offline fallback.
+const exteriorSkyPhotoMaterial=new THREE.MeshBasicMaterial({color:'#ffffff',depthWrite:false,fog:false,toneMapped:false});
+const exteriorSkyPhoto=new THREE.Mesh(new THREE.PlaneGeometry(220,124),exteriorSkyPhotoMaterial);
+exteriorSkyPhoto.position.set(0,24,-60);exteriorSkyPhoto.renderOrder=-90;exteriorSkyPhoto.visible=false;exterior.add(exteriorSkyPhoto);
+const exteriorSkyPhotoLoader=new THREE.TextureLoader();
+exteriorSkyPhotoLoader.setCrossOrigin('anonymous');
+exteriorSkyPhotoLoader.load(
+ 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Beautiful_moon_covered_by_clouds.jpg/1280px-Beautiful_moon_covered_by_clouds.jpg',
+ texture=>{texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());exteriorSkyPhotoMaterial.map=texture;exteriorSkyPhotoMaterial.needsUpdate=true;exteriorSkyPhoto.visible=true;},
+ undefined,
+ error=>console.warn('Photographic night sky unavailable; using the local cloud-sky fallback.',error)
+);
 scene.add(exterior);
 const exteriorArchitecture = new THREE.Group();
 exteriorArchitecture.name = 'Procedural glass-house fallback';
@@ -451,6 +511,7 @@ const roomMood = { nightMix: 0 };
 let dragging: { x: number; y: number } | null = null;
 
 function updateRoomAtmosphere(): void {
+  if (isExterior) return;
   currentSkyColor.copy(daySkyColor).lerp(nightSkyColor, roomMood.nightMix);
   if (scene.background instanceof THREE.Color) scene.background.copy(currentSkyColor);
   if (scene.fog) scene.fog.color.copy(currentSkyColor);
@@ -795,6 +856,8 @@ function setJourneyStep(step:number):void {
  currentJourneyStep=step;
  if(step<0){
   isExterior=true; exterior.visible=true;
+  scene.background = new THREE.Color('#07101f');
+  if(scene.fog)scene.fog.color.set('#07101f');
   interiorObjects.forEach(object=>{object.visible=false;});
   hotspotsRoot!.style.display='none'; orb.hidden=true; roomSidebarToggle.hidden=true;
   content!.innerHTML='<p class="content-eyebrow">CHOKYBOI / THE ELECTRICAL HOME</p><h1 data-showcase-title>A home wired for the way you live.</h1><p class="content-copy">A considered glass residence. Scroll to step inside and explore the electrical work room by room.</p><div class="content-actions"><span class="response-note"><i></i> SCROLL TO ENTER</span></div>';
@@ -813,7 +876,12 @@ if(journeyTrack){
  gsap.set(lookTarget.position,{x:0,y:4.2,z:0});
  const journeyTimeline=gsap.timeline({
   defaults:{ease:'none'},
-  scrollTrigger:{trigger:'#room',start:'top top',end:'bottom bottom',scrub:reducedMotion?false:1,invalidateOnRefresh:true}
+  scrollTrigger:{
+   trigger:'#room',start:'top top',end:'bottom bottom',
+   scrub:reducedMotion?true:(isMobile ? 0.45 : 0.6),invalidateOnRefresh:true,
+   onLeave:()=>setJourneyStep(journeyRooms.length),
+   onLeaveBack:()=>setJourneyStep(-1)
+  }
  });
  const journeyStops=[{position:[0,3.35,8],target:[0,2.3,-2]},{position:[18,3.45,9.8],target:[18,2.25,-.35]},{position:[-18,3.25,8],target:[-18,2.2,-1]},{position:[0,3.25,-10],target:[0,2.2,-19]},{position:[18,3.25,-10],target:[18,2.2,-19]},{position:[0,3.1,7.1],target:[0,4.9,0]}] as const;
  journeyStops.forEach((stop,index)=>{
@@ -823,11 +891,15 @@ if(journeyTrack){
  journeyTimeline.eventCallback('onUpdate',()=>{
   const progress=journeyTimeline.progress();
   if(journeyProgressFill)journeyProgressFill.style.transform=`scaleX(${progress})`;
-  if(journeyCue)journeyCue.innerHTML=progress>.985?'JOURNEY COMPLETE <span>✓</span>':progress<.025?'SCROLL TO ENTER <span>↓</span>':`SCROLL THROUGH THE HOME <span>↓</span>`;
-  const step=Math.min(journeyRooms.length,Math.floor(progress*journeyRooms.length+0.00001));
-  setJourneyStep(progress<.025?-1:step);
+  const firstRoomBoundary=1/journeyRooms.length;
+  const step=Math.min(journeyRooms.length,Math.max(1,Math.ceil(progress*journeyRooms.length-0.00001)));
+  if(journeyCue){
+   journeyCue.innerHTML=progress>.985?'JOURNEY COMPLETE <span>✓</span>':
+    progress<firstRoomBoundary?'SCROLL TO ENTER THE HOME <span>↓</span>':
+    `${String(step).padStart(2,'0')} / ${journeyRooms[step-1].label} <span>↓</span>`;
+  }
+  setJourneyStep(progress<firstRoomBoundary?-1:step);
  });
- ScrollTrigger.create({trigger:'#room',start:'top top',end:'bottom bottom',onLeave:()=>setJourneyStep(journeyRooms.length),onEnterBack:()=>setJourneyStep(0)});
  setJourneyStep(-1);
  ScrollTrigger.refresh();
 }
@@ -873,8 +945,9 @@ const renderInterval=window.innerWidth<760?1000/30:1000/60;
 const projectedHotspot=new THREE.Vector3();
 renderer.setAnimationLoop((time=0)=>{
  if(time-lastRenderedAt<renderInterval)return; lastRenderedAt=time;
+ if(isExterior)exteriorNightTexture.offset.x=(time*0.000002)%1;
  camera.position.copy(cameraTarget.position); camera.lookAt(lookTarget.position); camera.rotateY(orbit.yaw); camera.rotateX(orbit.pitch);
  if(!isExterior)for(const spot of hotspots){projectedHotspot.copy(spot.point).project(camera);const visible=projectedHotspot.z>-1&&projectedHotspot.z<1&&Math.abs(projectedHotspot.x)<1.18&&Math.abs(projectedHotspot.y)<1.14;spot.button.style.display=visible?'flex':'none';if(visible){spot.button.style.left=`${(projectedHotspot.x*.5+.5)*host!.clientWidth}px`;spot.button.style.top=`${(-projectedHotspot.y*.5+.5)*host!.clientHeight}px`;}}
  renderer.render(scene,camera);
 });
-window.addEventListener('beforeunload', () => { observer.disconnect(); renderer.dispose(); screenTexture.dispose(); });
+window.addEventListener('beforeunload', () => { observer.disconnect(); renderer.dispose(); screenTexture.dispose(); exteriorNightTexture.dispose(); exteriorSkyPhotoMaterial.map?.dispose(); });

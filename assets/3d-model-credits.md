@@ -9,3 +9,11 @@
 - **Use in this project:** Locally bundled as `public/assets/modern-minimalist-villa.glb`.
 
 The model is a generated realistic-style 3D asset, not a photogrammetric scan or verified architectural survey of a built residence.
+
+## Exterior sky photograph
+
+- **Asset:** Beautiful moon covered by clouds.jpg
+- **Author:** Byera04
+- **Source:** https://commons.wikimedia.org/wiki/File:Beautiful_moon_covered_by_clouds.jpg
+- **License:** CC0 1.0 Universal Public Domain Dedication.
+- **Use in this project:** Photographic night-sky backdrop behind the exterior villa; a locally generated cloud sky remains as the offline fallback.
